@@ -99,7 +99,7 @@ class LiveSession:
         accent = ("Speak with a refined, calm British accent, dry wit, like a butler AI." if self.persona == "jarvis"
                   else "Speak with a warm, quick, friendly Irish-lilted voice.")
         s = (p["style"] + personality_for(self.persona) + "\n" + accent + "\n" +
-             RULES.format(user=config.USER_NAME, now=dt.datetime.now().strftime("%A, %d %B %Y, %I:%M %p")) +
+             RULES.format(user=config.USER_NAME, title=config.USER_TITLE, honorific=config.HONORIFIC, now=dt.datetime.now().strftime("%A, %d %B %Y, %I:%M %p")) +
              facts_for_prompt())
         try:
             from skills.corrections import rules_for_prompt

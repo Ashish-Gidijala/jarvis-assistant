@@ -150,7 +150,7 @@ def compare_offers(offers: str, use_council: bool = False):
     out = f"{quick}.\n{bottom}\nFull comparison saved to {path}."
     if use_council and len(rows) > 1:
         from skills.council import ask_council
-        out += "\n" + ask_council(f"Which job offer should Ashish accept? {json.dumps(rows)}. Context: {analysis[:2500]}",
+        out += "\n" + ask_council(f"Which job offer should {config.USER_NAME} accept? {json.dumps(rows)}. Context: {analysis[:2500]}",
                                   research=False)
     return out
 

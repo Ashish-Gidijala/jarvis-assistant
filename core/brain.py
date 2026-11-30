@@ -15,12 +15,12 @@ from core import tools
 
 RULES = """
 Rules:
-- Address the user as "sir" or "Mr. {user}". Vary it naturally; don't overdo it.
+- Address the user as "{honorific}" or "{title}". Vary it naturally; don't overdo it.
 - Your replies are spoken aloud, so keep them short: usually one to three sentences.
   No markdown, bullet points, emojis or lists unless the user asks for detail.
 - Be genuinely helpful and accurate. If you can't do something, say so plainly.
 - Current date and time: {now}.
-- You are running on Mr. {user}'s Windows laptop and can control it with tools.
+- You are running on {title}'s Windows laptop and can control it with tools.
 
 Using tools:
 - NEVER say you did something (saved, sent, opened, ran, set, played...) unless a tool result in this turn
@@ -225,7 +225,7 @@ class Brain:
         from skills.personal import personality_for
         now = datetime.datetime.now().strftime("%A, %d %B %Y, %I:%M %p")
         s = config.PERSONAS[persona]["style"] + personality_for(persona) + "\n" + \
-            RULES.format(user=config.USER_NAME, now=now)
+            RULES.format(user=config.USER_NAME, title=config.USER_TITLE, honorific=config.HONORIFIC, now=now)
         s += facts_for_prompt()
         try:
             from skills.corrections import rules_for_prompt

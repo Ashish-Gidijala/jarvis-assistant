@@ -23,7 +23,7 @@ from faster_whisper import WhisperModel  # noqa: E402
 
 import config  # noqa: E402
 
-HINT = "Jarvis, Friday, Mr. Ashish."
+HINT = f"Jarvis, Friday, {config.USER_TITLE}."
 
 
 class Ears:

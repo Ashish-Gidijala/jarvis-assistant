@@ -14,9 +14,12 @@ GROQ_API_KEY = os.getenv("GROQ_API_KEY", "")
 GEMINI_API_KEY = os.getenv("GEMINI_API_KEY", "")
 TAVILY_API_KEY = os.getenv("TAVILY_API_KEY", "").replace("paste_tavily_key_here", "")
 
-USER_NAME = "Ashish"
+# --- You (set by "Setup JARVIS.bat"; stored in .env) ---------------------------------
+USER_NAME = os.getenv("JARVIS_USER_NAME", "").strip() or "Tony"
+HONORIFIC = os.getenv("JARVIS_HONORIFIC", "").strip() or "sir"            # "sir", "ma'am", "boss"...
+USER_TITLE = os.getenv("JARVIS_USER_TITLE", "").strip() or f"Mr. {USER_NAME}"   # e.g. "Ms. Pepper", or just the name
 # City for weather/news, e.g. "Bengaluru, India". None = detect automatically from the internet connection.
-HOME_LOCATION = None
+HOME_LOCATION = os.getenv("JARVIS_HOME_LOCATION", "").strip() or None
 
 # --- Brain: tried in order until one answers -------------------------------
 GROQ_MODELS = ["openai/gpt-oss-120b", "openai/gpt-oss-20b", "qwen/qwen3.8-27b"]  # qwen last: less reliable with tools
@@ -25,7 +28,7 @@ GEMINI_RESEARCH_MODELS = ["gemini-3.5-flash", "gemini-3.8-flash", "gemini-3.5-fl
 GEMINI_VISION_MODELS = ["gemini-3.5-flash", "gemini-3.5-flash-lite", "gemini-3.8-flash"]
 
 # --- Messaging & briefing --------------------------------------------------------
-DEFAULT_COUNTRY_CODE = "91"     # added to 10-digit phone numbers
+DEFAULT_COUNTRY_CODE = os.getenv("JARVIS_COUNTRY_CODE", "").strip() or "91"     # added to 10-digit phone numbers
 WHATSAPP_WAIT_SECONDS = 6       # time for WhatsApp to open the chat before pressing Enter
 BRIEFING_ON_STARTUP = True      # first start of each day: give the daily briefing automatically
 
@@ -102,7 +105,7 @@ FACE_GREETING = False       # True = glance at the camera on startup and greet y
 HISTORY_TURNS = 12          # how many past exchanges the brain remembers in a session
 
 # --- Ears -------------------------------------------------------------------
-WHISPER_MODEL = "small"     # runs on the RTX 3050; "medium" is more accurate but slower
+WHISPER_MODEL = os.getenv("JARVIS_WHISPER_MODEL", "").strip() or "small"   # "base" is faster on CPU-only PCs; "medium" is more accurate
 WAKE_ENGINE = "smart"       # "smart" = wake-word model + quick check, only addressed speech is fully transcribed;
                             # "whisper" = transcribe everything (old behaviour)
 WAKE_THRESHOLD = 0.3        # wake-word model score needed (lower = more sensitive)
@@ -134,8 +137,8 @@ PERSONAS = {
             "You are calm, precise, impeccably polite and British, with a dry, understated wit. "
             "You occasionally make subtle, deadpan remarks but never at the cost of being useful."
         ),
-        "greeting": "J.A.R.V.I.S. online. At your service, sir.",
-        "confirm": "Shall I proceed, sir?",
+        "greeting": f"J.A.R.V.I.S. online. At your service, {HONORIFIC}.",
+        "confirm": f"Shall I proceed, {HONORIFIC}?",
     },
     "friday": {
         "display": "F.R.I.D.A.Y.",
@@ -147,8 +150,8 @@ PERSONAS = {
             "You are warm, quick, confident and a little more casual and playful than JARVIS, "
             "while staying sharp, efficient and loyal."
         ),
-        "greeting": "F.R.I.D.A.Y. here. What do you need, boss? I mean, sir.",
-        "confirm": "Want me to go ahead, sir?",
+        "greeting": f"F.R.I.D.A.Y. here. What do you need, boss? I mean, {HONORIFIC}.",
+        "confirm": f"Want me to go ahead, {HONORIFIC}?",
     },
 }
 DEFAULT_PERSONA = "jarvis"

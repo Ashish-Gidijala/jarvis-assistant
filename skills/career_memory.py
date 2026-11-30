@@ -165,13 +165,13 @@ def summarise(force: bool = False) -> str:
         old = NOTES.read_text(encoding="utf-8")
     except OSError:
         old = ""
-    convo = "\n".join(f"[{e['time'][:16]}] Ashish: {e['user'][:600]}\nJARVIS: {e['reply'][:600]}" for e in new[-40:])
+    convo = "\n".join(f"[{e['time'][:16]}] {config.USER_NAME}: {e['user'][:600]}\nJARVIS: {e['reply'][:600]}" for e in new[-40:])
     prompt = (
-        "You maintain JARVIS's long-term memory of Mr. Ashish's JOB HUNT. Update the notes with anything new and "
+        "You maintain JARVIS's long-term memory of " + config.USER_TITLE + "'s JOB HUNT. Update the notes with anything new and "
         "lasting from the conversation excerpts: his preferences (roles, companies, locations, salary/CTC "
         "expectations, notice period, remote), decisions he made, companies he's interested in or ruled out, "
         "applications he mentioned, interview experiences and feedback, people/referrals, deadlines, worries, advice "
-        "he liked. Keep facts he stated; drop small talk and anything JARVIS merely suggested unless Ashish agreed. "
+        "he liked. Keep facts he stated; drop small talk and anything JARVIS merely suggested unless " + config.USER_NAME + " agreed. "
         "Never write a bullet about something that was NOT mentioned (no \"no X discussed\" filler). "
         "Remove notes that are now outdated or contradicted. Output ONLY the updated notes as up to 25 short bullet "
         "points starting with '- ', newest-relevant first, each with a date in (DD Mon) when known.\n\n"

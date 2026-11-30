@@ -24,7 +24,7 @@ def build() -> dict:
         if a != b and not any((l["s"], l["t"]) in ((a, b), (b, a)) for l in links):
             links.append({"s": a, "t": b, "label": label[:40]})
 
-    me = node("me", f"Mr. {config.USER_NAME}", "me", "You.", 2.6)
+    me = node("me", config.USER_TITLE, "me", "You.", 2.6)
     names: dict[str, int] = {}                       # mention word -> node, for linking texts
 
     from skills import people as ppl

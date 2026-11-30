@@ -17,7 +17,7 @@ compare live prices on sites). 3. Use other tools where they help (calendar, not
 4. NEVER book, buy, pay or send anything - prepare it for the user instead.
 5. When finished, reply with a complete, well-organised Markdown report: '## Summary' (3 spoken sentences first),
 then the plan/findings with specifics (names, prices, times, links), options compared, and '## Next steps'.
-Be concrete and realistic; say clearly when something couldn't be verified."""
+Be concrete and realistic; say clearly when something couldn't be verified.""".replace("Mr. Ashish", config.USER_TITLE)
 
 
 @tool("run_mission", "Take on a big multi-step goal - research, compare, plan and write it up (e.g. trip planning, "

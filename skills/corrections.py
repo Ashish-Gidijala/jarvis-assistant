@@ -34,7 +34,7 @@ def rules_for_prompt() -> str:
     rules = _load()
     if not rules:
         return ""
-    return ("\nLessons from Mr. Ashish's past corrections - always follow these:\n"
+    return ("\nLessons from " + config.USER_TITLE + "'s past corrections - always follow these:\n"
             + "\n".join(f"- {r['rule']}" for r in rules[-MAX_RULES:]))
 
 
@@ -47,7 +47,7 @@ def learn_from(command: str, reply: str, prev: list[str]):
     before = f"Previous request: {prev[0]}\nJARVIS's previous answer: {prev[1]}\n" if len(prev) == 2 else ""
     existing = "\n".join(f"- {r['rule']}" for r in _load()[-MAX_RULES:]) or "(none)"
     out = _llm_json(
-        "You maintain the behaviour rules of a voice assistant (JARVIS) for its user, Mr. Ashish.\n"
+        "You maintain the behaviour rules of a voice assistant (JARVIS) for its user, " + config.USER_TITLE + ".\n"
         f"{before}His new message: {command}\nJARVIS's reply to it: {reply}\n\nExisting rules:\n{existing}\n\n"
         "Is his new message correcting JARVIS's behaviour, or stating a LASTING preference about how JARVIS should "
         "act in future (not a one-off request, not a fact about the world)? If yes, write ONE short, general, "
