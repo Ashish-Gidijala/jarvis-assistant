@@ -1,0 +1,287 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>J.A.R.V.I.S. Hologram</title>
+<style>
+  :root { --accent: #3fd8ff; --bg: #02060a; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: var(--bg); color: var(--accent);
+    font-family: "Share Tech Mono", Consolas, monospace; user-select: none; cursor: crosshair; }
+  canvas { display: block; }
+  #hint { position: fixed; left: 50%; bottom: 18px; transform: translateX(-50%); font-size: 13px; letter-spacing: .18em;
+    color: rgba(63,216,255,.7); text-align: center; pointer-events: none; text-transform: uppercase; }
+  #status { position: fixed; top: 14px; left: 18px; font-size: 12px; letter-spacing: .25em; color: rgba(63,216,255,.8); }
+  #close { position: fixed; top: 10px; right: 14px; background: rgba(63,216,255,.08); color: var(--accent);
+    border: 1px solid rgba(63,216,255,.5); padding: 6px 12px; font: inherit; letter-spacing: .2em; cursor: pointer; }
+  #fistbar { position: fixed; top: 0; left: 0; height: 3px; width: 0; background: #ff5d5d; box-shadow: 0 0 10px #ff5d5d; }
+  #palmbar { position: fixed; top: 3px; left: 0; height: 3px; width: 0; background: var(--accent); box-shadow: 0 0 10px var(--accent); }
+</style>
+</head>
+<body>
+<div id="status">HOLOGRAPHIC INTERFACE · <span id="hands">NO HANDS</span></div>
+<button id="close" onclick="closeHolo()">CLOSE ✕</button>
+<div id="fistbar"></div><div id="palmbar"></div>
+<div id="hint">PINCH TO GRAB · SWIPE TO DISMISS · TWO-HAND PINCH TO ZOOM &amp; ROTATE · OPEN PALM = RESET · FIST = CLOSE<br>
+  (MOUSE: DRAG PANELS · WHEEL ZOOM · DOUBLE-CLICK DISMISS · R RESET · ESC CLOSE)</div>
+<script src="vendor/three.min.js"></script>
+<script>
+const ACCENT = 0x3fd8ff, CSS_ACCENT = '#3fd8ff';
+const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+renderer.setPixelRatio(Math.min(2, window.devicePixelRatio));
+renderer.setSize(innerWidth, innerHeight);
+document.body.appendChild(renderer.domElement);
+const scene = new THREE.Scene();
+scene.fog = new THREE.FogExp2(0x02060a, 0.045);
+const camera = new THREE.PerspectiveCamera(55, innerWidth / innerHeight, 0.1, 100);
+camera.position.set(0, 0, 12);
+const world = new THREE.Group(); scene.add(world);
+
+// ---------- central core: wireframe globe + rings ----------
+const core = new THREE.Group(); world.add(core);
+const globe = new THREE.Mesh(new THREE.IcosahedronGeometry(1.6, 3),
+  new THREE.MeshBasicMaterial({ color: ACCENT, wireframe: true, transparent: true, opacity: .35 }));
+core.add(globe);
+const inner = new THREE.Mesh(new THREE.SphereGeometry(0.9, 32, 32),
+  new THREE.MeshBasicMaterial({ color: ACCENT, transparent: true, opacity: .12 }));
+core.add(inner);
+const rings = [];
+for (let i = 0; i < 3; i++) {
+  const r = new THREE.Mesh(new THREE.TorusGeometry(2.1 + i * .35, 0.012, 8, 128),
+    new THREE.MeshBasicMaterial({ color: ACCENT, transparent: true, opacity: .55 - i * .12 }));
+  r.rotation.x = Math.PI / 2 + i * .45; r.rotation.y = i * .7; core.add(r); rings.push(r);
+}
+// particles
+const pg = new THREE.BufferGeometry(), pts = [];
+for (let i = 0; i < 900; i++) pts.push((Math.random() - .5) * 40, (Math.random() - .5) * 24, (Math.random() - .5) * 30 - 6);
+pg.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3));
+scene.add(new THREE.Points(pg, new THREE.PointsMaterial({ color: ACCENT, size: .04, transparent: true, opacity: .5 })));
+// grid floor
+const grid = new THREE.GridHelper(40, 40, ACCENT, ACCENT);
+grid.material.transparent = true; grid.material.opacity = .08; grid.position.y = -5; scene.add(grid);
+
+// ---------- panels ----------
+const DATA = { weather: 'Acquiring…', system: {}, events: 'Loading…', tasks: [], news: [], focus: '' };
+const PANEL_DEFS = [
+  { id: 'clock',   title: 'CHRONOMETER', home: [-6.2, 2.6, 0], w: 3.6, h: 2.0 },
+  { id: 'weather', title: 'ATMOSPHERICS', home: [-6.4, -0.6, .4], w: 3.8, h: 2.3 },
+  { id: 'system',  title: 'SYSTEM CORE', home: [-5.6, -3.4, .8], w: 3.6, h: 2.0 },
+  { id: 'events',  title: 'SCHEDULE', home: [6.2, 2.6, 0], w: 3.8, h: 2.2 },
+  { id: 'tasks',   title: 'BACKGROUND OPS', home: [6.4, -0.6, .4], w: 3.8, h: 2.3 },
+  { id: 'news',    title: 'GLOBAL FEED', home: [5.4, -3.4, .8], w: 3.9, h: 2.1 },
+];
+const panels = [];
+function wrap(ctx, text, x, y, maxW, lh, maxLines) {
+  const words = String(text).split(/\s+/); let line = '', n = 0;
+  for (const w of words) {
+    const test = line ? line + ' ' + w : w;
+    if (ctx.measureText(test).width > maxW && line) { ctx.fillText(line, x, y); y += lh; line = w; if (++n >= maxLines - 1) break; }
+    else line = test;
+  }
+  if (line && n < maxLines) ctx.fillText(line, x, y);
+  return y + lh;
+}
+function drawPanel(p) {
+  const c = p.canvas, ctx = c.getContext('2d'), W = c.width, H = c.height;
+  ctx.clearRect(0, 0, W, H);
+  const g = ctx.createLinearGradient(0, 0, 0, H);
+  g.addColorStop(0, 'rgba(10,40,60,.55)'); g.addColorStop(1, 'rgba(4,18,28,.35)');
+  ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+  ctx.strokeStyle = 'rgba(63,216,255,.55)'; ctx.lineWidth = 3; ctx.strokeRect(4, 4, W - 8, H - 8);
+  ctx.strokeStyle = CSS_ACCENT; ctx.lineWidth = 6;                       // corner brackets
+  [[4, 4, 1, 1], [W - 4, 4, -1, 1], [4, H - 4, 1, -1], [W - 4, H - 4, -1, -1]].forEach(([x, y, dx, dy]) => {
+    ctx.beginPath(); ctx.moveTo(x, y + dy * 40); ctx.lineTo(x, y); ctx.lineTo(x + dx * 40, y); ctx.stroke(); });
+  ctx.fillStyle = CSS_ACCENT; ctx.font = '600 30px Consolas'; ctx.fillText(p.def.title, 28, 52);
+  ctx.fillRect(28, 64, 120, 2);
+  ctx.fillStyle = '#cfeefc'; ctx.font = '26px Consolas';
+  const d = DATA, id = p.def.id;
+  if (id === 'clock') {
+    const now = new Date();
+    const hm = now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    ctx.font = '600 92px Consolas'; ctx.fillStyle = CSS_ACCENT; ctx.fillText(hm, 28, 170);
+    const tw = ctx.measureText(hm).width;
+    ctx.font = '36px Consolas'; ctx.fillStyle = 'rgba(63,216,255,.7)';
+    ctx.fillText(String(now.getSeconds()).padStart(2, '0'), 28 + tw + 14, 170);
+    ctx.font = '28px Consolas'; ctx.fillStyle = '#cfeefc';
+    ctx.fillText(now.toLocaleDateString([], { weekday: 'long', day: 'numeric', month: 'long' }).toUpperCase(), 28, 215);
+  } else if (id === 'weather') {
+    wrap(ctx, d.weather, 28, 110, W - 56, 34, 7);
+  } else if (id === 'system') {
+    const s = d.system, rows = [['CPU', s.cpu], ['MEMORY', s.ram], ['BATTERY', s.battery]];
+    rows.forEach(([k, v], i) => {
+      const y = 115 + i * 52; ctx.fillStyle = '#cfeefc'; ctx.fillText(k, 28, y);
+      ctx.fillText(v === undefined ? '--' : Math.round(v) + '%', W - 120, y);
+      ctx.fillStyle = 'rgba(63,216,255,.15)'; ctx.fillRect(28, y + 10, W - 56, 8);
+      ctx.fillStyle = v > 90 ? '#ff5d5d' : v > 75 ? '#ffb347' : CSS_ACCENT;
+      ctx.fillRect(28, y + 10, (W - 56) * Math.min(1, (v || 0) / 100), 8);
+    });
+  } else if (id === 'events') {
+    wrap(ctx, d.events, 28, 110, W - 56, 32, 8);
+  } else if (id === 'tasks') {
+    if (!d.tasks.length) { ctx.fillStyle = 'rgba(207,238,252,.6)'; ctx.fillText('No background operations.', 28, 115); }
+    d.tasks.slice(0, 4).forEach((t, i) => {
+      const y = 112 + i * 62;
+      ctx.fillStyle = t.status === 'running' ? CSS_ACCENT : t.status === 'done' ? '#7dffb0' : '#ffb347';
+      ctx.fillText(`${t.status.toUpperCase()} · ${Math.floor(t.elapsed / 60)}m`, 28, y);
+      ctx.fillStyle = '#cfeefc'; ctx.font = '22px Consolas';
+      ctx.fillText(String(t.goal).slice(0, 38), 28, y + 28); ctx.font = '26px Consolas';
+    });
+  } else if (id === 'news') {
+    let y = 108; ctx.font = '23px Consolas';
+    d.news.slice(0, 4).forEach(n => { ctx.fillStyle = CSS_ACCENT; ctx.fillText('›', 28, y); ctx.fillStyle = '#cfeefc';
+      y = wrap(ctx, n, 50, y, W - 80, 28, 2) + 6; });
+  }
+  p.tex.needsUpdate = true;
+}
+PANEL_DEFS.forEach(def => {
+  const canvas = document.createElement('canvas'); canvas.width = Math.round(def.w * 150); canvas.height = Math.round(def.h * 150);
+  const tex = new THREE.CanvasTexture(canvas); tex.minFilter = THREE.LinearFilter;
+  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(def.w, def.h),
+    new THREE.MeshBasicMaterial({ map: tex, transparent: true, side: THREE.DoubleSide, depthWrite: false }));
+  const edge = new THREE.LineSegments(new THREE.EdgesGeometry(mesh.geometry),
+    new THREE.LineBasicMaterial({ color: ACCENT, transparent: true, opacity: .6 }));
+  mesh.add(edge);
+  mesh.position.set(...def.home);
+  mesh.lookAt(0, 0, 12);
+  const p = { def, mesh, canvas, tex, edge, hidden: false, target: new THREE.Vector3(...def.home), scale: 1, vel: null };
+  mesh.userData.panel = p; world.add(mesh); panels.push(p); drawPanel(p);
+});
+setInterval(() => panels.forEach(p => { if (p.def.id === 'clock') drawPanel(p); }), 1000);
+
+// ---------- input: hands ----------
+const raycaster = new THREE.Raycaster();
+const plane = new THREE.Plane(new THREE.Vector3(0, 0, 1), 0);
+const cursors = [0, 1].map(() => {
+  const m = new THREE.Mesh(new THREE.RingGeometry(.16, .22, 32), new THREE.MeshBasicMaterial({ color: ACCENT, transparent: true, opacity: .9, depthTest: false }));
+  m.renderOrder = 10; m.visible = false; scene.add(m); return m;
+});
+const hands = [{}, {}];   // per hand: pos, pinch, grabbed, history
+let twoHand = null, fistSince = 0, palmSince = 0, lastHands = 0;
+
+function toWorld(nx, ny) {                       // normalised (0..1) screen coords -> point on z=0 plane
+  const v = new THREE.Vector2(nx * 2 - 1, -(ny * 2 - 1));
+  raycaster.setFromCamera(v, camera);
+  const out = new THREE.Vector3(); raycaster.ray.intersectPlane(plane, out); return { out, v };
+}
+function panelAt(v) {
+  raycaster.setFromCamera(v, camera);
+  const hits = raycaster.intersectObjects(panels.filter(p => !p.hidden).map(p => p.mesh));
+  return hits.length ? hits[0].object.userData.panel : null;
+}
+function dismiss(p, dir) {
+  p.hidden = true; p.vel = new THREE.Vector3(dir * .9, .05, -.2);
+}
+function resetLayout() {
+  panels.forEach(p => { p.hidden = false; p.vel = null; p.mesh.visible = true; p.target.set(...p.def.home); p.scale = 1; });
+  world.scale.set(1, 1, 1); world.rotation.set(0, 0, 0);
+}
+function closeHolo() { window.pywebview && pywebview.api.close(); }
+
+window.holo = {
+  hands(list) {
+    lastHands = performance.now();
+    document.getElementById('hands').textContent = list.length ? list.length + (list.length > 1 ? ' HANDS' : ' HAND') : 'NO HANDS';
+    const now = performance.now();
+    cursors.forEach((c, i) => c.visible = !!list[i]);
+    // two-hand pinch: zoom + rotate the whole display
+    if (list.length === 2 && list[0].pinch && list[1].pinch) {
+      const a = toWorld(list[0].x, list[0].y).out, b = toWorld(list[1].x, list[1].y).out;
+      const dist = a.distanceTo(b), ang = Math.atan2(b.y - a.y, b.x - a.x);
+      if (!twoHand) twoHand = { dist, ang, scale: world.scale.x, rot: world.rotation.y };
+      const s = Math.max(.5, Math.min(2.2, twoHand.scale * dist / twoHand.dist));
+      world.scale.set(s, s, s); world.rotation.y = twoHand.rot + (ang - twoHand.ang) * 1.5;
+      list.forEach((h, i) => { const w = toWorld(h.x, h.y).out; cursors[i].position.copy(w); cursors[i].scale.setScalar(1.5); });
+      hands.forEach(h => { if (h.grabbed) { h.grabbed.scale = 1; h.grabbed = null; } });
+      return;
+    }
+    twoHand = null;
+    list.forEach((h, i) => {
+      const st = hands[i], { out, v } = toWorld(h.x, h.y);
+      cursors[i].position.copy(out); cursors[i].scale.setScalar(h.pinch ? .7 : 1);
+      cursors[i].material.color.setHex(h.pinch ? 0xffffff : ACCENT);
+      st.hist = (st.hist || []).filter(p => now - p.t < 350); st.hist.push({ t: now, x: out.x });
+      if (h.pinch && !st.pinch) {                         // pinch start: grab what's under the cursor
+        const p = panelAt(v);
+        if (p) { st.grabbed = p; p.scale = 1.12; st.offset = p.target.clone().sub(out); }
+        else if (Math.hypot(out.x, out.y) < 2.4) st.spin = { x: out.x, rot: core.rotation.y };
+      }
+      if (h.pinch && st.grabbed) st.grabbed.target.copy(out.clone().add(st.offset));
+      if (h.pinch && st.spin) core.rotation.y = st.spin.rot + (out.x - st.spin.x) * .8;
+      if (!h.pinch && st.pinch) { if (st.grabbed) st.grabbed.scale = 1; st.grabbed = null; st.spin = null; }
+      // swipe (open hand, fast sideways) over a panel = dismiss
+      if (!h.pinch && st.hist.length > 3) {
+        const dx = st.hist[st.hist.length - 1].x - st.hist[0].x;
+        if (Math.abs(dx) > 5) {
+          const p = panelAt(v) || panelAt(toWorld(h.x - Math.sign(dx) * .08, h.y).v);
+          if (p) { dismiss(p, Math.sign(dx)); st.hist = []; }
+        }
+      }
+      st.pinch = h.pinch;
+    });
+    for (let i = list.length; i < 2; i++) { if (hands[i].grabbed) hands[i].grabbed.scale = 1; hands[i] = {}; }
+    // held gestures
+    const g = list.map(h => h.gesture);
+    if (g.includes('Closed_Fist')) { fistSince = fistSince || now; } else fistSince = 0;
+    if (g.includes('Open_Palm') && !list.some(h => h.pinch)) { palmSince = palmSince || now; } else palmSince = 0;
+    document.getElementById('fistbar').style.width = fistSince ? Math.min(100, (now - fistSince) / 15) + '%' : 0;
+    document.getElementById('palmbar').style.width = palmSince ? Math.min(100, (now - palmSince) / 12) + '%' : 0;
+    if (fistSince && now - fistSince > 1500) { fistSince = 0; closeHolo(); }
+    if (palmSince && now - palmSince > 1200) { palmSince = 0; resetLayout(); }
+  },
+  data(d) {
+    Object.assign(DATA, d);
+    panels.forEach(p => { if (p.def.id !== 'clock') drawPanel(p); });
+  },
+};
+
+// ---------- input: mouse fallback ----------
+let drag = null;
+const mouseV = e => new THREE.Vector2(e.clientX / innerWidth * 2 - 1, -(e.clientY / innerHeight * 2 - 1));
+renderer.domElement.addEventListener('mousedown', e => {
+  const p = panelAt(mouseV(e));
+  if (p) { const w = toWorld(e.clientX / innerWidth, e.clientY / innerHeight).out; drag = { p, off: p.target.clone().sub(w) }; p.scale = 1.12; }
+  else drag = { orbit: true, x: e.clientX, rot: world.rotation.y };
+});
+addEventListener('mousemove', e => {
+  if (!drag) return;
+  if (drag.p) drag.p.target.copy(toWorld(e.clientX / innerWidth, e.clientY / innerHeight).out.add(drag.off));
+  else world.rotation.y = drag.rot + (e.clientX - drag.x) / 300;
+});
+addEventListener('mouseup', () => { if (drag && drag.p) drag.p.scale = 1; drag = null; });
+renderer.domElement.addEventListener('dblclick', e => { const p = panelAt(mouseV(e)); if (p) dismiss(p, e.clientX < innerWidth / 2 ? -1 : 1); });
+addEventListener('wheel', e => { const s = Math.max(.5, Math.min(2.2, world.scale.x * (e.deltaY < 0 ? 1.08 : .93))); world.scale.set(s, s, s); });
+addEventListener('keydown', e => { if (e.key === 'Escape') closeHolo(); if (e.key === 'r' || e.key === 'R') resetLayout(); });
+addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); });
+
+// ---------- animate ----------
+const clock = new THREE.Clock();
+(function loop() {
+  const t = clock.getElapsedTime();
+  globe.rotation.y += .003; globe.rotation.x = Math.sin(t * .2) * .15;
+  rings.forEach((r, i) => r.rotation.z += .004 * (i % 2 ? -1 : 1) * (i + 1));
+  inner.scale.setScalar(1 + Math.sin(t * 2) * .05);
+  panels.forEach(p => {
+    if (p.vel) {                                       // dismissed: fly away and fade
+      p.mesh.position.add(p.vel); p.vel.multiplyScalar(1.04);
+      p.mesh.material.opacity = Math.max(0, p.mesh.material.opacity - .04);
+      p.edge.material.opacity = p.mesh.material.opacity * .6;
+      if (p.mesh.material.opacity <= 0) { p.mesh.visible = false; p.vel = null; }
+      return;
+    }
+    if (!p.hidden) {
+      p.mesh.material.opacity = Math.min(1, p.mesh.material.opacity + .05); p.edge.material.opacity = .6;
+      p.mesh.visible = true;
+      const bob = Math.sin(t * .8 + p.def.home[0]) * .06;
+      p.mesh.position.lerp(new THREE.Vector3(p.target.x, p.target.y + bob, p.target.z), .25);
+      const s = THREE.MathUtils.lerp(p.mesh.scale.x, p.scale, .2); p.mesh.scale.set(s, s, s);
+      p.mesh.lookAt(camera.position.x * .3, camera.position.y * .3, camera.position.z);
+    }
+  });
+  cursors.forEach(c => c.lookAt(camera.position));
+  if (performance.now() - lastHands > 1500) { cursors.forEach(c => c.visible = false); document.getElementById('hands').textContent = 'NO HANDS'; }
+  camera.position.x = Math.sin(t * .1) * .4; camera.lookAt(0, 0, 0);
+  renderer.render(scene, camera);
+  requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,156 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>J.A.R.V.I.S. HUD</title>
+<link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@500;600;700&family=Share+Tech+Mono&display=swap" rel="stylesheet">
+<style>
+  :root { --a: #3fd8ff; --a-rgb: 63,216,255; --ok: #7dffb0; --warn: #ffb347; --bad: #ff5c5c; --dim: #6f9bb0; }
+  body.friday { --a: #ffae3b; --a-rgb: 255,174,59; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: transparent; overflow: hidden; user-select: none;
+    font-family: Rajdhani, "Segoe UI", sans-serif; color: #dff6ff; }
+  .hud { position: absolute; top: 0; right: 0; width: 340px; padding: 10px 12px; display: flex; flex-direction: column;
+    gap: 8px; align-items: stretch; }
+  .glass { background: rgba(2, 10, 16, .86); border: 1px solid rgba(var(--a-rgb), .28); border-radius: 4px;
+    box-shadow: 0 0 14px rgba(var(--a-rgb), .12) inset; padding: 8px 10px;
+    text-shadow: 0 0 2px #000, 0 0 6px rgba(0,0,0,.8); }
+  .head { display: flex; justify-content: space-between; align-items: baseline; }
+  .time { font-family: "Share Tech Mono", monospace; font-size: 26px; color: var(--a);
+    text-shadow: 0 0 10px rgba(var(--a-rgb), .6), 0 0 2px #000; }
+  .date { font-size: 12px; letter-spacing: .25em; color: var(--dim); text-align: right; }
+  #state { font-size: 11px; letter-spacing: .35em; color: var(--a); }
+  canvas { width: 100%; height: 46px; display: block; }
+  .gauges { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; text-align: center; }
+  .g svg { width: 54px; height: 54px; }
+  .g .v { font-family: "Share Tech Mono", monospace; font-size: 12px; fill: #dff6ff; }
+  .g span { display: block; font-size: 10px; letter-spacing: .25em; color: var(--dim); margin-top: -2px; }
+  .next { font-size: 13.5px; line-height: 1.3; }
+  .next em { font-style: normal; font-size: 10px; letter-spacing: .3em; color: var(--dim); display: block; }
+  .reply { font-size: 14px; line-height: 1.35; max-height: 96px; overflow: hidden; }
+  .reply em { font-style: normal; font-size: 10px; letter-spacing: .3em; color: var(--a); display: block; }
+  .task { font-size: 12.5px; margin: 3px 0; }
+  .task .b { height: 3px; background: rgba(var(--a-rgb), .15); margin-top: 2px; overflow: hidden; }
+  .task .b i { display: block; height: 100%; width: 35%; background: var(--a); animation: run 1.4s ease-in-out infinite; }
+  .task.done .b i { width: 100%; animation: none; background: var(--ok); }
+  .task.failed .b i { width: 100%; animation: none; background: var(--bad); }
+  @keyframes run { 0% { transform: translateX(-100%); } 100% { transform: translateX(300%); } }
+  .toasts { display: flex; flex-direction: column; gap: 6px; }
+  .toast { font-size: 13.5px; line-height: 1.3; border-left: 3px solid var(--a); animation: in .35s ease-out;
+    transition: opacity .6s, transform .6s; }
+  .toast.ask { border-left-color: var(--warn); }
+  .toast.out { opacity: 0; transform: translateX(30px); }
+  .toast em { font-style: normal; font-size: 10px; letter-spacing: .3em; color: var(--dim); display: block; }
+  @keyframes in { from { opacity: 0; transform: translateX(40px); } }
+  .hide { display: none !important; }
+  body.compact .optional { display: none; }
+</style>
+</head>
+<body>
+<div class="hud">
+  <div class="glass">
+    <div class="head"><div class="time" id="time">--:--</div><div><div class="date" id="date"></div><div id="state">STANDBY</div></div></div>
+    <canvas id="wave" width="632" height="92"></canvas>
+  </div>
+  <div class="glass gauges optional" id="gauges"></div>
+  <div class="glass next hide" id="next"></div>
+  <div class="glass reply hide" id="reply"></div>
+  <div class="glass hide" id="tasks"></div>
+  <div class="toasts" id="toasts"></div>
+</div>
+<script>
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;'}[c]));
+const LABELS = { idle: 'STANDBY', listening: 'LISTENING', thinking: 'THINKING', speaking: 'SPEAKING' };
+let st = 'idle', target = 0, lvl = 0, hist = new Array(64).fill(0), replyTimer = null, persona = 'jarvis';
+
+function tick() {
+  const d = new Date();
+  $('time').textContent = d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  $('date').textContent = d.toLocaleDateString([], { weekday: 'short', day: '2-digit', month: 'short' }).toUpperCase();
+}
+setInterval(tick, 1000); tick();
+
+// ---- waveform: mirrored bars from recent voice levels; gentle idle shimmer
+const cv = $('wave'), cx = cv.getContext('2d');
+let phase = 0;
+(function draw() {
+  lvl += (target - lvl) * 0.35; target *= 0.86; phase += 0.08;
+  hist.push(lvl); hist.shift();
+  const W = cv.width, H = cv.height, n = hist.length, bw = W / n;
+  cx.clearRect(0, 0, W, H);
+  const col = getComputedStyle(document.body).getPropertyValue('--a-rgb').trim();
+  for (let i = 0; i < n; i++) {
+    let v = hist[i];
+    if (st === 'thinking') v = Math.max(v, 0.12 + 0.1 * Math.sin(phase * 2 + i * 0.4));
+    else if (st === 'listening') v = Math.max(v, 0.05 + 0.04 * Math.sin(phase + i * 0.25));
+    else v = Math.max(v, 0.02);
+    const h = Math.min(H * 0.95, v * H * 1.6 + 2);
+    cx.fillStyle = `rgba(${col}, ${0.35 + Math.min(0.65, v * 1.5)})`;
+    cx.fillRect(i * bw + 1, (H - h) / 2, bw - 2, h);
+  }
+  requestAnimationFrame(draw);
+})();
+
+function gauge(label, val, max, unit, warnAt, badAt) {
+  const pct = Math.max(0, Math.min(1, (val ?? 0) / max)), r = 21, c = 2 * Math.PI * r;
+  const col = val == null ? '#335' : val >= badAt ? 'var(--bad)' : val >= warnAt ? 'var(--warn)' : 'var(--a)';
+  return `<div class="g"><svg viewBox="0 0 54 54"><circle cx="27" cy="27" r="${r}" fill="none" stroke="rgba(var(--a-rgb),.15)" stroke-width="4"/>
+    <circle cx="27" cy="27" r="${r}" fill="none" stroke="${col}" stroke-width="4" stroke-linecap="round"
+      stroke-dasharray="${c * pct} ${c}" transform="rotate(-90 27 27)"/>
+    <text x="27" y="31" text-anchor="middle" class="v">${val == null ? '--' : Math.round(val) + unit}</text></svg><span>${label}</span></div>`;
+}
+
+function toast(kind, label, text, ms = 7000) {
+  const el = document.createElement('div');
+  el.className = `glass toast ${kind}`;
+  el.innerHTML = `<em>${esc(label)}</em>${esc(text).slice(0, 220)}`;
+  const box = $('toasts');
+  box.prepend(el);
+  while (box.children.length > 3) box.lastChild.remove();
+  if (ms) setTimeout(() => { el.classList.add('out'); setTimeout(() => el.remove(), 700); }, ms);
+  return el;
+}
+let askEl = null;
+
+window.hud = {
+  state(s) { st = s; $('state').textContent = LABELS[s] || s.toUpperCase(); },
+  level(x) { target = Math.max(target, x); },
+  persona(n) { persona = n; document.body.classList.toggle('friday', n === 'friday'); },
+  say(p, text) {
+    const r = $('reply');
+    r.innerHTML = `<em>${p === 'friday' ? 'F.R.I.D.A.Y.' : 'J.A.R.V.I.S.'}</em>${esc(text).slice(0, 300)}`;
+    r.classList.remove('hide');
+    clearTimeout(replyTimer); replyTimer = setTimeout(() => r.classList.add('hide'), 12000);
+  },
+  user(text) { },
+  notice(text) { toast('', 'ALERT', text, 9000); },
+  tool(name, detail) { toast('', name.toUpperCase(), detail || '', 4000); },
+  ask(text) { askEl = toast('ask', 'PERMISSION', text, 0); },
+  askDone() { if (askEl) { askEl.classList.add('out'); const e = askEl; setTimeout(() => e.remove(), 700); askEl = null; } },
+  stats(d) {
+    $('gauges').innerHTML = gauge('CPU', d.cpu, 100, '%', 75, 92) + gauge('RAM', d.ram, 100, '%', 85, 93) +
+      (d.gpu_temp != null ? gauge('GPU', d.gpu_temp, 100, '°', 80, 88) : gauge('DISK', d.disk, 500, 'G', 1e9, 1e9)) +
+      (d.battery != null ? gauge(d.plugged ? 'AC' : 'BAT', d.battery, 100, '%', 1e9, 1e9) : '');
+  },
+  ticker(items) {
+    const nxt = (items || []).find(i => i.startsWith('NEXT:'));
+    const el = $('next');
+    if (nxt) { el.innerHTML = `<em>NEXT EVENT</em>${esc(nxt.slice(5).trim())}`; el.classList.remove('hide'); }
+    else el.classList.add('hide');
+  },
+  tasks(list) {
+    const el = $('tasks');
+    const recent = (list || []).filter(t => t.status === 'running').slice(0, 3);
+    if (!recent.length) { el.classList.add('hide'); return; }
+    el.innerHTML = recent.map(t => `<div class="task ${t.status === 'running' ? '' : t.status}">${esc(t.goal).slice(0, 52)}
+      <span style="float:right;color:var(--dim)">${t.status === 'running' ? esc(t.step).slice(0, 18) : t.status}</span>
+      <div class="b"><i></i></div></div>`).join('');
+    el.classList.remove('hide');
+  },
+  compact(on) { document.body.classList.toggle('compact', !!on); },
+  boot() {}, ready() {}, weather() {}, location() {}, sky() {}, ptt() { toast('', 'PUSH-TO-TALK', 'Listening…', 2000); },
+};
+</script>
+</body>
+</html>

@@ -1,0 +1,205 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>J.A.R.V.I.S. Knowledge Graph</title>
+<style>
+  :root { --accent: #3fd8ff; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #02060a; color: var(--accent);
+    font-family: "Share Tech Mono", Consolas, monospace; user-select: none; }
+  #top { position: fixed; top: 12px; left: 16px; font-size: 12px; letter-spacing: .25em; }
+  #search { position: fixed; top: 34px; left: 16px; background: rgba(63,216,255,.06); border: 1px solid rgba(63,216,255,.4);
+    color: #cfeefc; font: 13px Consolas; padding: 6px 9px; width: 220px; outline: none; user-select: text; }
+  #close { position: fixed; top: 10px; right: 14px; background: rgba(63,216,255,.08); color: var(--accent);
+    border: 1px solid rgba(63,216,255,.5); padding: 6px 12px; font: inherit; letter-spacing: .2em; cursor: pointer; }
+  #card { position: fixed; right: 18px; top: 56px; width: 330px; max-height: 70vh; overflow-y: auto; display: none;
+    background: rgba(6,24,34,.88); border: 1px solid rgba(63,216,255,.45); padding: 14px 16px; font-size: 13px;
+    color: #cfeefc; line-height: 1.45; }
+  #card h2 { margin: 0 0 4px; font-size: 18px; color: var(--accent); letter-spacing: .05em; }
+  #card .k { font-size: 11px; letter-spacing: .25em; color: #5d8394; text-transform: uppercase; }
+  #card li { cursor: pointer; } #card li:hover { color: var(--accent); }
+  #legend { position: fixed; left: 16px; bottom: 16px; font-size: 12px; line-height: 1.7; }
+  #legend i { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 8px; vertical-align: -1px; }
+  #hint { position: fixed; bottom: 14px; left: 50%; transform: translateX(-50%); font-size: 12px; letter-spacing: .15em;
+    color: rgba(63,216,255,.65); text-align: center; }
+  #fistbar { position: fixed; top: 0; left: 0; height: 3px; width: 0; background: #ff5d5d; }
+</style>
+</head>
+<body>
+<div id="top">KNOWLEDGE GRAPH · <span id="count">LOADING</span> · <span id="hands">NO HANDS</span></div>
+<input id="search" placeholder="Search people, projects…" autocomplete="off">
+<button id="close" onclick="closeIt()">CLOSE ✕</button>
+<div id="card"></div>
+<div id="legend"></div>
+<div id="fistbar"></div>
+<div id="hint">PINCH / CLICK A NODE TO INSPECT · PINCH-DRAG OR MOUSE-DRAG TO ROTATE · TWO HANDS OR WHEEL TO ZOOM · OPEN PALM = RESET · FIST / ESC = CLOSE</div>
+<script src="vendor/three.min.js"></script>
+<script>
+const COLORS = { me: 0xffffff, person: 0x3fd8ff, org: 0xb48cff, project: 0x7dffb0, job: 0xffb347, goal: 0xffd23f,
+                 fact: 0x8fb8c9, note: 0x6f8f9c, topic: 0xff7eb6, hub: 0x4a6b78 };
+const NAMES = { person: 'People', org: 'Organisations', project: 'Projects', job: 'Job applications', goal: 'Goals',
+                fact: 'Remembered facts', note: 'Notes', topic: 'Journal themes' };
+document.getElementById('legend').innerHTML = Object.entries(NAMES).map(([k, v]) =>
+  `<div><i style="background:#${COLORS[k].toString(16).padStart(6, '0')}"></i>${v}</div>`).join('');
+
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(Math.min(2, devicePixelRatio)); renderer.setSize(innerWidth, innerHeight);
+document.body.appendChild(renderer.domElement);
+const scene = new THREE.Scene(); scene.fog = new THREE.FogExp2(0x02060a, 0.012);
+const camera = new THREE.PerspectiveCamera(55, innerWidth / innerHeight, 0.1, 500);
+let camDist = 60, rotY = 0, rotX = 0.25, target = new THREE.Vector3();
+const world = new THREE.Group(); scene.add(world);
+const stars = new THREE.BufferGeometry(), sp = [];
+for (let i = 0; i < 1500; i++) sp.push((Math.random() - .5) * 300, (Math.random() - .5) * 300, (Math.random() - .5) * 300);
+stars.setAttribute('position', new THREE.Float32BufferAttribute(sp, 3));
+scene.add(new THREE.Points(stars, new THREE.PointsMaterial({ color: 0x3fd8ff, size: .25, transparent: true, opacity: .35 })));
+
+let G = { nodes: [], links: [] }, meshes = [], lineMesh = null, selected = null, highlight = new Set();
+
+function label(text, color) {
+  const c = document.createElement('canvas'), ctx = c.getContext('2d'); ctx.font = '600 44px Consolas';
+  const w = Math.ceil(ctx.measureText(text).width) + 20; c.width = w; c.height = 60;
+  ctx.font = '600 44px Consolas'; ctx.fillStyle = color; ctx.shadowColor = '#000'; ctx.shadowBlur = 8; ctx.fillText(text, 10, 46);
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false }));
+  s.scale.set(w / 60 * 1.1, 1.1, 1); return s;
+}
+window.graph = {
+  load(g) {
+    G = g; meshes.forEach(m => world.remove(m.group)); meshes = [];
+    if (lineMesh) world.remove(lineMesh);
+    document.getElementById('count').textContent = `${g.nodes.length} NODES · ${g.links.length} LINKS`;
+    g.nodes.forEach((n, i) => {
+      const r = 0.45 * n.size, col = COLORS[n.type] || 0x3fd8ff;
+      const group = new THREE.Group();
+      const sph = new THREE.Mesh(new THREE.SphereGeometry(r, 20, 20), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: .9 }));
+      const halo = new THREE.Mesh(new THREE.SphereGeometry(r * 1.8, 16, 16), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: .12 }));
+      const lab = label(n.label, '#' + col.toString(16).padStart(6, '0')); lab.position.y = r + .9;
+      group.add(sph, halo, lab); sph.userData.node = n;
+      const a = i * 2.39996, rad = 6 + Math.sqrt(i) * 3.2;            // spiral start, then physics
+      n.pos = new THREE.Vector3(Math.cos(a) * rad, (Math.random() - .5) * 14, Math.sin(a) * rad);
+      if (n.type === 'me') n.pos.set(0, 0, 0);
+      n.vel = new THREE.Vector3(); group.position.copy(n.pos);
+      world.add(group); meshes.push({ group, sph, halo, lab, n });
+    });
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(new Float32Array(g.links.length * 6), 3));
+    lineMesh = new THREE.LineSegments(geo, new THREE.LineBasicMaterial({ color: 0x3fd8ff, transparent: true, opacity: .28 }));
+    world.add(lineMesh);
+    simSteps = 400;
+  },
+  focus(q) { const n = find(q); if (n) select(n); },
+};
+function find(q) {
+  q = String(q).toLowerCase(); if (!q) return null;
+  return G.nodes.find(n => n.label.toLowerCase() === q) || G.nodes.find(n => n.label.toLowerCase().includes(q))
+      || G.nodes.find(n => n.info.toLowerCase().includes(q));
+}
+function neighbours(n) {
+  return G.links.filter(l => l.source === n.id || l.target === n.id)
+    .map(l => ({ n: G.nodes[l.source === n.id ? l.target : l.source], label: l.label }));
+}
+function esc(s) { return String(s).replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c])); }
+function select(n) {
+  selected = n; highlight = new Set([n.id, ...neighbours(n).map(x => x.n.id)]);
+  const card = document.getElementById('card'); card.style.display = 'block';
+  card.innerHTML = `<div class="k">${esc(NAMES[n.type] || n.type)}</div><h2>${esc(n.label)}</h2><p>${esc(n.info || '')}</p>` +
+    `<div class="k">Connections (${neighbours(n).length})</div><ul>` +
+    neighbours(n).map(x => `<li data-id="${x.n.id}">${esc(x.n.label)}${x.label ? ' · <span style="color:#5d8394">' + esc(x.label) + '</span>' : ''}</li>`).join('') + '</ul>';
+  card.querySelectorAll('li').forEach(li => li.onclick = () => select(G.nodes[+li.dataset.id]));
+}
+function clearSel() { selected = null; highlight = new Set(); document.getElementById('card').style.display = 'none'; }
+document.getElementById('search').addEventListener('input', e => { const n = find(e.target.value); if (n) select(n); else if (!e.target.value) clearSel(); });
+
+// ---------- physics (force-directed) ----------
+let simSteps = 0;
+function simulate() {
+  const N = G.nodes; if (!N.length) return;
+  const k = simSteps > 0 ? 1 : 0.15;
+  for (let i = 0; i < N.length; i++) for (let j = i + 1; j < N.length; j++) {
+    const d = N[i].pos.clone().sub(N[j].pos), dist = Math.max(.5, d.length()), f = 26 / (dist * dist);
+    d.normalize().multiplyScalar(f * k); N[i].vel.add(d); N[j].vel.sub(d);
+  }
+  for (const l of G.links) {
+    const a = N[l.source], b = N[l.target], d = b.pos.clone().sub(a.pos), dist = d.length();
+    const want = (a.type === 'me' || b.type === 'me') ? 14 : 7, f = (dist - want) * .02 * k;
+    d.normalize().multiplyScalar(f); a.vel.add(d); b.vel.sub(d);
+  }
+  for (const n of N) {
+    if (n.type === 'me') { n.pos.set(0, 0, 0); n.vel.set(0, 0, 0); continue; }
+    n.vel.add(n.pos.clone().multiplyScalar(-0.002 * k)); n.vel.multiplyScalar(.82);
+    n.pos.add(n.vel.clone().clampLength(0, 2));
+  }
+  if (simSteps > 0) simSteps--;
+}
+
+// ---------- input ----------
+const ray = new THREE.Raycaster();
+function pick(v) { ray.setFromCamera(v, camera); const h = ray.intersectObjects(meshes.map(m => m.sph)); return h.length ? h[0].object.userData.node : null; }
+let drag = null;
+renderer.domElement.addEventListener('mousedown', e => { drag = { x: e.clientX, y: e.clientY, ry: rotY, rx: rotX, moved: false }; });
+addEventListener('mousemove', e => { if (!drag) return; const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+  if (Math.abs(dx) + Math.abs(dy) > 4) drag.moved = true; rotY = drag.ry + dx / 250; rotX = Math.max(-1.2, Math.min(1.2, drag.rx + dy / 250)); });
+addEventListener('mouseup', e => { if (drag && !drag.moved) { const n = pick(new THREE.Vector2(e.clientX / innerWidth * 2 - 1, -(e.clientY / innerHeight * 2 - 1))); n ? select(n) : clearSel(); } drag = null; });
+addEventListener('wheel', e => { camDist = Math.max(15, Math.min(160, camDist * (e.deltaY > 0 ? 1.1 : .9))); });
+addEventListener('keydown', e => { if (e.key === 'Escape') closeIt(); });
+addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); });
+function closeIt() { window.pywebview && pywebview.api.close(); }
+
+const cursor = new THREE.Mesh(new THREE.RingGeometry(.5, .7, 32), new THREE.MeshBasicMaterial({ color: 0x3fd8ff, depthTest: false, transparent: true }));
+cursor.renderOrder = 9; cursor.visible = false; scene.add(cursor);
+let hstate = { pinch: false, start: null, two: null }, fistSince = 0, palmSince = 0, lastHands = 0;
+window.holo = {                 // same hand stream as the hologram
+  hands(list) {
+    lastHands = performance.now(); const now = lastHands;
+    document.getElementById('hands').textContent = list.length ? list.length + ' HAND' + (list.length > 1 ? 'S' : '') : 'NO HANDS';
+    if (list.length === 2 && list[0].pinch && list[1].pinch) {
+      const d = Math.hypot(list[0].x - list[1].x, list[0].y - list[1].y);
+      if (!hstate.two) hstate.two = { d, cam: camDist }; camDist = Math.max(15, Math.min(160, hstate.two.cam * hstate.two.d / d)); return;
+    }
+    hstate.two = null;
+    const h = list[0]; cursor.visible = !!h; if (!h) { hstate.pinch = false; return; }
+    const v = new THREE.Vector2(h.x * 2 - 1, -(h.y * 2 - 1));
+    ray.setFromCamera(v, camera); cursor.position.copy(ray.ray.at(camDist * .6, new THREE.Vector3())); cursor.lookAt(camera.position);
+    cursor.material.color.setHex(h.pinch ? 0xffffff : 0x3fd8ff);
+    if (h.pinch && !hstate.pinch) { const n = pick(v); hstate.start = { x: h.x, y: h.y, ry: rotY, rx: rotX, node: n }; }
+    if (h.pinch && hstate.start && !hstate.start.node) { rotY = hstate.start.ry + (h.x - hstate.start.x) * 4; rotX = Math.max(-1.2, Math.min(1.2, hstate.start.rx + (h.y - hstate.start.y) * 3)); }
+    if (!h.pinch && hstate.pinch && hstate.start) { if (hstate.start.node) select(hstate.start.node); hstate.start = null; }
+    hstate.pinch = h.pinch;
+    const g = list.map(x => x.gesture);
+    fistSince = g.includes('Closed_Fist') ? (fistSince || now) : 0;
+    palmSince = g.includes('Open_Palm') && !h.pinch ? (palmSince || now) : 0;
+    document.getElementById('fistbar').style.width = fistSince ? Math.min(100, (now - fistSince) / 15) + '%' : 0;
+    if (fistSince && now - fistSince > 1500) { fistSince = 0; closeIt(); }
+    if (palmSince && now - palmSince > 1200) { palmSince = 0; clearSel(); camDist = 60; rotX = .25; }
+  },
+  data() {},
+};
+
+// ---------- render ----------
+(function loop() {
+  simulate();
+  const N = G.nodes;
+  meshes.forEach(m => {
+    m.group.position.copy(m.n.pos);
+    const on = !selected || highlight.has(m.n.id);
+    m.sph.material.opacity = on ? .95 : .15; m.halo.material.opacity = (selected && m.n === selected) ? .35 : on ? .12 : .03;
+    m.lab.material.opacity = on ? 1 : .15;
+    const s = selected && m.n === selected ? 1.5 : 1; m.group.scale.lerp(new THREE.Vector3(s, s, s), .2);
+  });
+  if (lineMesh) {
+    const p = lineMesh.geometry.attributes.position.array;
+    G.links.forEach((l, i) => { const a = N[l.source].pos, b = N[l.target].pos; p.set([a.x, a.y, a.z, b.x, b.y, b.z], i * 6); });
+    lineMesh.geometry.attributes.position.needsUpdate = true;
+    lineMesh.material.opacity = selected ? .12 : .28;
+  }
+  if (selected) target.lerp(selected.pos, .08); else target.lerp(new THREE.Vector3(), .05);
+  if (!drag && !hstate.pinch && !selected) rotY += .0015;
+  camera.position.set(target.x + camDist * Math.sin(rotY) * Math.cos(rotX), target.y + camDist * Math.sin(rotX),
+                      target.z + camDist * Math.cos(rotY) * Math.cos(rotX));
+  camera.lookAt(target);
+  if (performance.now() - lastHands > 1500) { cursor.visible = false; }
+  renderer.render(scene, camera); requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>

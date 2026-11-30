@@ -1,0 +1,524 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>J.A.R.V.I.S.</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@400;500;600;700&family=Share+Tech+Mono&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --accent: #3fd8ff; --accent-rgb: 63,216,255; --bg: #03080d; --panel: rgba(8,22,32,.72);
+    --text: #cfeefc; --dim: #5d8394; --warn: #ffb347; --bad: #ff5d5d; --lvl: 0;
+  }
+  body.friday { --accent: #ffae3b; --accent-rgb: 255,174,59; --text: #fde9cf; --dim: #9b7d58; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: var(--bg); color: var(--text);
+    font-family: Rajdhani, "Segoe UI", system-ui, sans-serif; user-select: none; }
+  body::before { content: ""; position: fixed; inset: 0; pointer-events: none;
+    background: radial-gradient(ellipse at 50% 42%, rgba(var(--accent-rgb), .10), transparent 60%),
+      repeating-linear-gradient(0deg, rgba(255,255,255,.018) 0 1px, transparent 1px 3px); }
+  .mono { font-family: "Share Tech Mono", Consolas, monospace; }
+
+  /* ---------- layout ---------- */
+  .app { position: relative; height: 100%; display: grid; gap: 14px; padding: 14px 18px;
+    grid-template-columns: 250px 1fr 290px; grid-template-rows: auto 1fr 210px;
+    grid-template-areas: "top top top" "left core right" "left chat right"; }
+  .top { grid-area: top; display: flex; align-items: center; justify-content: space-between;
+    border-bottom: 1px solid rgba(var(--accent-rgb), .25); padding-bottom: 8px; }
+  .brand { font-size: 26px; font-weight: 700; letter-spacing: .32em; color: var(--accent);
+    text-shadow: 0 0 14px rgba(var(--accent-rgb), .6); }
+  .brand small { font-size: 12px; letter-spacing: .25em; color: var(--dim); margin-left: 14px; font-weight: 500; }
+  .clock { text-align: right; line-height: 1.1; }
+  .ticker { flex: 1; overflow: hidden; margin: 0 24px; white-space: nowrap; font-size: 13px; color: var(--text);
+    -webkit-mask-image: linear-gradient(90deg, transparent, #000 6%, #000 94%, transparent);
+            mask-image: linear-gradient(90deg, transparent, #000 6%, #000 94%, transparent); }
+  .ticker-track { display: inline-block; padding-left: 100%; animation: tick var(--tick-dur, 60s) linear infinite; }
+  .ticker-track span { margin-right: 46px; }
+  .ticker-track b { color: var(--accent); font-weight: 400; }
+  @keyframes tick { to { transform: translateX(-100%); } }
+  @media (max-width: 1100px) { #subtitle { display: none; } }
+  .clock .t { font-size: 26px; letter-spacing: .08em; color: var(--accent); }
+  .clock .d { font-size: 12px; letter-spacing: .2em; color: var(--dim); text-transform: uppercase; }
+
+  .panel { background: var(--panel); border: 1px solid rgba(var(--accent-rgb), .22); border-radius: 4px;
+    padding: 12px 14px; position: relative; overflow: hidden; }
+  .panel::before, .panel::after { content: ""; position: absolute; width: 12px; height: 12px; border: 2px solid var(--accent); }
+  .panel::before { top: -1px; left: -1px; border-right: 0; border-bottom: 0; }
+  .panel::after { bottom: -1px; right: -1px; border-left: 0; border-top: 0; }
+  .ptitle { font-size: 12px; letter-spacing: .3em; color: var(--accent); margin-bottom: 10px; font-weight: 600; }
+  .left { grid-area: left; display: flex; flex-direction: column; gap: 14px; min-height: 0; }
+  .right { grid-area: right; display: flex; flex-direction: column; min-height: 0; }
+
+  /* ---------- stats ---------- */
+  .stat { margin-bottom: 11px; }
+  .stat .row { display: flex; justify-content: space-between; font-size: 13px; letter-spacing: .12em; margin-bottom: 4px; }
+  .stat .row b { font-family: "Share Tech Mono", monospace; font-weight: 400; color: var(--text); }
+  .bar { height: 5px; background: rgba(var(--accent-rgb), .12); border-radius: 3px; overflow: hidden; }
+  .bar i { display: block; height: 100%; width: 0; background: var(--accent); box-shadow: 0 0 8px var(--accent);
+    transition: width .8s ease, background .4s; }
+  .bar i.warn { background: var(--warn); box-shadow: 0 0 8px var(--warn); }
+  .bar i.bad { background: var(--bad); box-shadow: 0 0 8px var(--bad); }
+  .globe-panel { flex: 1; display: flex; flex-direction: column; min-height: 0; }
+  #globe { width: 100%; max-width: 220px; aspect-ratio: 1; display: block; margin: 0 auto; max-height: 34vh; object-fit: contain; }
+  .wx { margin-top: 6px; }
+  .wx-now { display: flex; align-items: baseline; gap: 10px; }
+  #wx-temp { font-size: 34px; font-weight: 600; color: var(--accent); text-shadow: 0 0 12px rgba(var(--accent-rgb), .6); }
+  #wx-desc { font-size: 15px; text-transform: capitalize; }
+  .wx-meta { font-size: 12px; color: var(--dim); letter-spacing: .08em; margin: 2px 0 8px; }
+  .wx-days { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+  .wx-days div { text-align: center; font-size: 12px; border: 1px solid rgba(var(--accent-rgb), .18); border-radius: 3px; padding: 4px 2px; }
+  .wx-days b { display: block; color: var(--accent); font-weight: 600; letter-spacing: .1em; }
+  .wx-days small { color: var(--dim); }
+  body.ptt .reactor { animation: pttflash .5s ease 2; }
+  @keyframes pttflash { 50% { filter: drop-shadow(0 0 60px rgba(var(--accent-rgb), 1)); } }
+
+  /* ---------- core / arc reactor ---------- */
+  .core { grid-area: core; display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 0; }
+  .reactor { width: min(46vh, 380px); aspect-ratio: 1; position: relative;
+    filter: drop-shadow(0 0 calc(18px + var(--lvl) * 40px) rgba(var(--accent-rgb), calc(.45 + var(--lvl) * .5))); }
+  .reactor svg { width: 100%; height: 100%; overflow: visible; }
+  .ring { transform-origin: 150px 150px; transform-box: view-box; }
+  .r1 { animation: spin 26s linear infinite; }
+  .r2 { animation: spin 14s linear infinite reverse; }
+  .r3 { animation: spin 40s linear infinite; }
+  .r4 { animation: spin 9s linear infinite reverse; }
+  body.thinking .r1 { animation-duration: 4s; } body.thinking .r2 { animation-duration: 2.2s; }
+  body.thinking .r3 { animation-duration: 6s; } body.thinking .r4 { animation-duration: 1.4s; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .corecircle { transform-origin: 150px 150px; transform-box: view-box;
+    transform: scale(calc(1 + var(--lvl) * .22)); transition: transform .06s linear; }
+  body.listening .corecircle { animation: breathe 1.6s ease-in-out infinite; }
+  @keyframes breathe { 50% { transform: scale(1.08); } }
+  .status { margin-top: 18px; font-size: 18px; letter-spacing: .5em; color: var(--accent); font-weight: 600;
+    text-shadow: 0 0 10px rgba(var(--accent-rgb), .6); text-transform: uppercase; min-height: 24px; }
+  .controls { margin-top: 10px; display: flex; gap: 10px; }
+  button { font: inherit; letter-spacing: .2em; font-size: 12px; text-transform: uppercase; cursor: pointer;
+    color: var(--accent); background: rgba(var(--accent-rgb), .08); border: 1px solid rgba(var(--accent-rgb), .45);
+    padding: 7px 14px; border-radius: 3px; transition: background .2s; }
+  button:hover { background: rgba(var(--accent-rgb), .2); }
+  button.off { color: var(--bad); border-color: rgba(255,93,93,.5); background: rgba(255,93,93,.08); }
+
+  /* ---------- activity ---------- */
+  #activity { flex: 1; overflow-y: auto; font-size: 12.5px; line-height: 1.45; min-height: 0; }
+  #activity div { padding: 5px 0; border-bottom: 1px dashed rgba(var(--accent-rgb), .12); word-break: break-word; }
+  #activity .n { color: var(--accent); }
+  #activity .ts { color: var(--dim); margin-right: 6px; }
+  #tasks { font-size: 12px; margin-bottom: 12px; }
+  #tasks .tk { padding: 6px 0; border-bottom: 1px dashed rgba(var(--accent-rgb), .15); }
+  #tasks .tk b { font-weight: 400; color: var(--accent); letter-spacing: .1em; }
+  #tasks .tk.done b { color: #7dffb0; } #tasks .tk.failed b, #tasks .tk.cancelled b { color: var(--warn); }
+  #tasks .tk small { color: var(--dim); display: block; }
+  #tasks .tk.running b::after { content: " ●"; animation: blink 1s steps(2) infinite; }
+  @keyframes blink { 50% { opacity: 0; } }
+
+  /* ---------- conversation ---------- */
+  .chat { grid-area: chat; display: flex; flex-direction: column; min-height: 0; }
+  #log { flex: 1; overflow-y: auto; font-size: 15px; line-height: 1.4; padding-right: 6px; min-height: 0; }
+  #log .m { margin: 6px 0; }
+  #log .who { font-size: 11px; letter-spacing: .25em; color: var(--dim); display: block; }
+  #log .ai .who { color: var(--accent); }
+  #log .note { color: var(--warn); font-size: 13px; }
+  .input { display: flex; gap: 8px; margin-top: 8px; }
+  .input input { flex: 1; font: inherit; font-size: 15px; color: var(--text); background: rgba(0,0,0,.35);
+    border: 1px solid rgba(var(--accent-rgb), .35); padding: 8px 10px; border-radius: 3px; outline: none; user-select: text; }
+  .input input:focus { border-color: var(--accent); box-shadow: 0 0 10px rgba(var(--accent-rgb), .35); }
+
+  ::-webkit-scrollbar { width: 6px; } ::-webkit-scrollbar-thumb { background: rgba(var(--accent-rgb), .3); border-radius: 3px; }
+
+  /* ---------- permission prompt ---------- */
+  #ask { position: fixed; inset: 0; display: none; align-items: center; justify-content: center;
+    background: rgba(0,0,0,.55); backdrop-filter: blur(3px); z-index: 20; }
+  #ask.on { display: flex; }
+  #ask .box { width: min(520px, 90vw); text-align: center; padding: 22px 24px; }
+  #ask .q { font-size: 18px; margin: 6px 0 18px; line-height: 1.4; }
+  #ask .hint { color: var(--dim); font-size: 12px; letter-spacing: .2em; margin-top: 12px; }
+
+  /* ---------- boot ---------- */
+  #boot { position: fixed; inset: 0; background: var(--bg); z-index: 30; display: flex; flex-direction: column;
+    align-items: center; justify-content: center; transition: opacity 1s ease; }
+  #boot.done { opacity: 0; pointer-events: none; }
+  #boot .logo { font-size: 44px; letter-spacing: .5em; color: var(--accent); font-weight: 700;
+    text-shadow: 0 0 22px rgba(var(--accent-rgb), .7); margin-bottom: 26px; padding-left: .5em; }
+  #bootlines { width: min(560px, 85vw); height: 180px; overflow: hidden; font-size: 13px; color: var(--dim); }
+  #bootlines div::before { content: "> "; color: var(--accent); }
+  #bootlines div:last-child { color: var(--text); }
+  .prog { width: min(560px, 85vw); height: 3px; background: rgba(var(--accent-rgb), .15); margin-top: 14px; }
+  .prog i { display: block; height: 100%; width: 0; background: var(--accent); box-shadow: 0 0 10px var(--accent);
+    transition: width .5s ease; }
+
+  @media (max-width: 900px) {
+    .app { grid-template-columns: 1fr; grid-template-rows: auto auto 1fr 200px;
+      grid-template-areas: "top" "core" "chat" "left"; overflow-y: auto; }
+    .right { display: none; }
+  }
+</style>
+</head>
+<body class="idle">
+<div id="boot">
+  <div class="logo" id="bootlogo">J.A.R.V.I.S.</div>
+  <div id="bootlines" class="mono"></div>
+  <div class="prog"><i id="bootprog"></i></div>
+</div>
+
+<div class="app">
+  <div class="top">
+    <div class="brand" id="brand">J.A.R.V.I.S.<small id="subtitle">JUST A RATHER VERY INTELLIGENT SYSTEM</small></div>
+    <div class="ticker"><div class="ticker-track mono" id="ticker"></div></div>
+    <div class="clock"><div class="t mono" id="time">--:--</div><div class="d" id="date"></div></div>
+  </div>
+
+  <div class="left">
+    <div class="panel">
+      <div class="ptitle">SYSTEM</div>
+      <div class="stat"><div class="row"><span>CPU</span><b id="v-cpu">--</b></div><div class="bar"><i id="b-cpu"></i></div></div>
+      <div class="stat"><div class="row"><span>MEMORY</span><b id="v-ram">--</b></div><div class="bar"><i id="b-ram"></i></div></div>
+      <div class="stat"><div class="row"><span>GPU</span><b id="v-gpu">--</b></div><div class="bar"><i id="b-gpu"></i></div></div>
+      <div class="stat"><div class="row"><span>POWER</span><b id="v-bat">--</b></div><div class="bar"><i id="b-bat"></i></div></div>
+      <div class="stat" style="margin:0"><div class="row"><span>DRIVE C:</span><b id="v-disk">--</b></div></div>
+    </div>
+    <div class="panel globe-panel">
+      <div class="ptitle" id="globetitle">GLOBAL POSITION</div>
+      <canvas id="globe" width="440" height="440" title="Click: world view / local radar" style="cursor:pointer"></canvas>
+      <div class="wx">
+        <div class="wx-now"><span id="wx-temp">--°</span><span id="wx-desc">Acquiring conditions…</span></div>
+        <div class="wx-meta" id="wx-meta"></div>
+        <div class="wx-days" id="wx-days"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="core">
+    <div class="reactor">
+      <svg viewBox="0 0 300 300">
+        <defs>
+          <radialGradient id="glow" cx="50%" cy="50%" r="50%">
+            <stop offset="0%" stop-color="#ffffff" stop-opacity="1"/>
+            <stop offset="35%" stop-color="var(--accent)" stop-opacity=".95"/>
+            <stop offset="100%" stop-color="var(--accent)" stop-opacity="0"/>
+          </radialGradient>
+        </defs>
+        <g class="ring r3"><circle cx="150" cy="150" r="142" fill="none" stroke="var(--accent)" stroke-opacity=".35" stroke-width="1" stroke-dasharray="2 6"/></g>
+        <g class="ring r1"><circle cx="150" cy="150" r="128" fill="none" stroke="var(--accent)" stroke-width="3" stroke-dasharray="60 14 8 14" stroke-opacity=".85"/></g>
+        <g class="ring r2"><circle cx="150" cy="150" r="108" fill="none" stroke="var(--accent)" stroke-width="8" stroke-dasharray="4 10" stroke-opacity=".55"/></g>
+        <g class="ring r4"><circle cx="150" cy="150" r="90" fill="none" stroke="var(--accent)" stroke-width="2" stroke-dasharray="120 40" stroke-opacity=".9"/></g>
+        <g class="ring r1" id="spokes"></g>
+        <g class="corecircle">
+          <circle cx="150" cy="150" r="58" fill="url(#glow)" opacity=".55"/>
+          <circle cx="150" cy="150" r="40" fill="none" stroke="#ffffff" stroke-opacity=".85" stroke-width="2"/>
+          <circle cx="150" cy="150" r="26" fill="url(#glow)"/>
+        </g>
+      </svg>
+    </div>
+    <div class="status" id="status">STANDBY</div>
+    <div class="controls">
+      <button id="micbtn" onclick="toggleMic()">Mic on</button>
+      <button onclick="api() && api().go_mini()">Mini HUD</button>
+      <button class="off" id="pwrbtn" onclick="powerOff()" title="Shut J.A.R.V.I.S. down completely">&#x23FB; Shut down</button>
+    </div>
+  </div>
+
+  <div class="right panel">
+    <div id="taskbox" style="display:none">
+      <div class="ptitle">BACKGROUND TASKS</div>
+      <div id="tasks" class="mono"></div>
+    </div>
+    <div class="ptitle">ACTIVITY</div>
+    <div id="activity" class="mono"></div>
+  </div>
+
+  <div class="chat panel">
+    <div class="ptitle">COMMS</div>
+    <div id="log"></div>
+    <form class="input" onsubmit="send(event)">
+      <input id="cmd" placeholder="Type a command, sir…" autocomplete="off">
+      <button type="submit">Send</button>
+    </form>
+  </div>
+</div>
+
+<div id="ask">
+  <div class="panel box">
+    <div class="ptitle">AUTHORISATION REQUIRED</div>
+    <div class="q" id="askq"></div>
+    <button onclick="reply(true)">Proceed</button>&nbsp;&nbsp;<button class="off" onclick="reply(false)">Cancel</button>
+    <div class="hint">OR SAY "YES" / "NO"</div>
+  </div>
+</div>
+
+<script>
+  // spokes on the inner ring
+  const sp = document.getElementById('spokes');
+  for (let i = 0; i < 10; i++) {
+    const a = i * 36 * Math.PI / 180, x1 = 150 + Math.cos(a) * 62, y1 = 150 + Math.sin(a) * 62,
+          x2 = 150 + Math.cos(a) * 82, y2 = 150 + Math.sin(a) * 82;
+    sp.insertAdjacentHTML('beforeend', `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="var(--accent)" stroke-width="5" stroke-opacity=".75"/>`);
+  }
+  const $ = id => document.getElementById(id);
+  const esc = s => String(s).replace(/[&<>]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
+  const now = () => new Date().toLocaleTimeString([], {hour: '2-digit', minute: '2-digit'});
+
+  function tick() {
+    const d = new Date();
+    $('time').textContent = d.toLocaleTimeString([], {hour: '2-digit', minute: '2-digit', second: '2-digit'});
+    $('date').textContent = d.toLocaleDateString([], {weekday: 'long', day: 'numeric', month: 'long', year: 'numeric'});
+  }
+  setInterval(tick, 1000); tick();
+
+  // smooth voice level -> --lvl
+  let target = 0, lvl = 0;
+  (function anim() {
+    lvl += (target - lvl) * 0.35; target *= 0.86;
+    document.documentElement.style.setProperty('--lvl', lvl.toFixed(3));
+    requestAnimationFrame(anim);
+  })();
+
+  function setBar(id, pct, warnAt, badAt, invert) {
+    const el = $('b-' + id); el.style.width = Math.max(0, Math.min(100, pct)) + '%';
+    const v = invert ? 100 - pct : pct;
+    el.className = v >= badAt ? 'bad' : v >= warnAt ? 'warn' : '';
+  }
+  function addLog(cls, who, text) {
+    const log = $('log');
+    log.insertAdjacentHTML('beforeend', `<div class="m ${cls}"><span class="who">${esc(who)} · ${now()}</span>${esc(text)}</div>`);
+    while (log.children.length > 80) log.removeChild(log.firstChild);
+    log.scrollTop = log.scrollHeight;
+  }
+
+  let bootCount = 0, personaName = 'jarvis';
+  const LABELS = {idle: 'STANDBY', listening: 'LISTENING', thinking: 'PROCESSING', speaking: 'SPEAKING'};
+
+  window.hud = {
+    boot(line) {
+      const b = $('bootlines'); b.insertAdjacentHTML('beforeend', `<div>${esc(line)}</div>`);
+      while (b.children.length > 9) b.removeChild(b.firstChild);
+      bootCount++; $('bootprog').style.width = Math.min(95, bootCount * 9) + '%';
+    },
+    ready() { $('bootprog').style.width = '100%'; setTimeout(() => $('boot').classList.add('done'), 600); },
+    state(s) { document.body.classList.remove('idle', 'listening', 'thinking', 'speaking');
+      document.body.classList.add(s); $('status').textContent = LABELS[s] || s; },
+    level(x) { target = Math.max(target, x); },
+    say(p, text) { addLog('ai', p === 'friday' ? 'F.R.I.D.A.Y.' : 'J.A.R.V.I.S.', text); },
+    user(text) { addLog('you', 'YOU', text); },
+    notice(text) { addLog('note', 'SYSTEM', text); },
+    persona(name) {
+      personaName = name; const f = name === 'friday';
+      document.body.classList.toggle('friday', f);
+      $('brand').firstChild.textContent = f ? 'F.R.I.D.A.Y.' : 'J.A.R.V.I.S.';
+      $('subtitle').textContent = f ? 'FEMALE REPLACEMENT INTELLIGENT DIGITAL ASSISTANT YOUTH' : 'JUST A RATHER VERY INTELLIGENT SYSTEM';
+      $('bootlogo').textContent = f ? 'F.R.I.D.A.Y.' : 'J.A.R.V.I.S.';
+      document.title = f ? 'F.R.I.D.A.Y.' : 'J.A.R.V.I.S.';
+    },
+    tool(name, detail) {
+      const a = $('activity');
+      a.insertAdjacentHTML('afterbegin', `<div><span class="ts">${now()}</span><span class="n">${esc(name)}</span><br>${esc(detail).slice(0, 220)}</div>`);
+      while (a.children.length > 60) a.removeChild(a.lastChild);
+    },
+    stats(d) {
+      $('v-cpu').textContent = Math.round(d.cpu) + '%'; setBar('cpu', d.cpu, 75, 92);
+      $('v-ram').textContent = Math.round(d.ram) + '%'; setBar('ram', d.ram, 80, 92);
+      if (d.gpu !== undefined) { $('v-gpu').textContent = `${d.gpu}% · ${d.gpu_temp}°C`; setBar('gpu', d.gpu, 80, 95); }
+      if (d.battery !== undefined) { $('v-bat').textContent = d.battery + '%' + (d.plugged ? ' ⚡' : ''); setBar('bat', d.battery, 70, 85, true); }
+      $('v-disk').textContent = d.disk + ' GB FREE';
+    },
+    weather(w) {
+      if (typeof w === 'string') { $('wx-desc').textContent = w; return; }
+      $('wx-temp').textContent = w.temp + '°';
+      $('wx-desc').textContent = w.desc;
+      $('wx-meta').textContent = `${(w.place || '').toUpperCase()} · FEELS ${w.feels}° · HUMIDITY ${w.humidity}% · WIND ${w.wind} KM/H`;
+      $('wx-days').innerHTML = w.days.map(d =>
+        `<div><b>${esc(d.day.toUpperCase())}</b>${d.max}° <small>${d.min}°</small><br><small>${d.rain}% rain</small></div>`).join('');
+      globe.rain = w.days[0] && w.days[0].rain >= 50;
+    },
+    ticker(items) {
+      const t = $('ticker');
+      t.innerHTML = items.map(s => {
+        const m = String(s).match(/^([A-Z ]+:?)(.*)$/);
+        return m ? `<span><b>${esc(m[1])}</b>${esc(m[2])}</span>` : `<span>${esc(s)}</span>`;
+      }).join('');
+      t.style.setProperty('--tick-dur', Math.max(30, items.join('').length / 6) + 's');
+    },
+    location(lat, lon, name) { globe.lat = lat; globe.lon = lon; globe.place = name; },
+    sky(d) { globe.sky = d; },
+    ptt() { document.body.classList.add('ptt'); setTimeout(() => document.body.classList.remove('ptt'), 1100); },
+    tasks(list) {
+      $('taskbox').style.display = list.length ? 'block' : 'none';
+      $('tasks').innerHTML = list.map(t => `<div class="tk ${esc(t.status)}"><b>${esc(t.id.toUpperCase())} · ${esc(t.status.toUpperCase())}` +
+        ` · ${Math.floor(t.elapsed / 60)}m${t.elapsed % 60 ? ' ' + (t.elapsed % 60) + 's' : ''}</b>${esc(t.goal).slice(0, 90)}` +
+        (t.status === 'running' ? `<small>▸ ${esc(t.step)}</small>` : '') + `</div>`).join('');
+    },
+    ask(text) { $('askq').textContent = text; $('ask').classList.add('on'); },
+    askDone() { $('ask').classList.remove('on'); },
+  };
+
+  // ---------- holographic globe (orthographic projection, drawn on canvas) ----------
+  const globe = { lat: 20, lon: 78, place: '', rot: 78, land: null, rain: false, sky: null, mode: 'global' };
+  document.getElementById('globe').addEventListener('click', () => {
+    globe.mode = globe.mode === 'global' ? 'radar' : 'global';
+    document.getElementById('globetitle').textContent = globe.mode === 'global' ? 'GLOBAL POSITION' : 'LOCAL RADAR · 150 KM';
+  });
+  function drawSkyGlobal(g, tilt, R, cx, cy, acc) {
+    const s = globe.sky; if (!s) return;
+    const now = Date.now();
+    for (const q of (s.quakes || []).slice(0, 25)) {                       // earthquakes: pulsing red rings
+      const [x, y, z] = project(q.lon, q.lat, globe.rot, tilt, R, cx, cy); if (z <= 0) continue;
+      const r = Math.max(2, (q.mag - 4) * 4), ph = ((now / 1400) + q.lon) % 1;
+      g.globalAlpha = 0.85; g.fillStyle = '#ff5d5d'; g.beginPath(); g.arc(x, y, r * 0.6, 0, 7); g.fill();
+      g.globalAlpha = 0.6 * (1 - ph); g.strokeStyle = '#ff5d5d'; g.lineWidth = 1.5;
+      g.beginPath(); g.arc(x, y, r + ph * 10, 0, 7); g.stroke();
+    }
+    const iss = s.iss;
+    if (iss && iss.track) {                                                // ISS ground track + marker
+      g.globalAlpha = 0.55; g.strokeStyle = '#ffd23f'; g.lineWidth = 1.2; g.setLineDash([4, 4]);
+      g.beginPath(); let pen = false, prev = null;
+      for (const [la, lo] of iss.track) {
+        const [x, y, z] = project(lo, la, globe.rot, tilt, R, cx, cy);
+        const jump = prev !== null && Math.abs(lo - prev) > 180; prev = lo;
+        if (z > 0 && !jump) { pen ? g.lineTo(x, y) : g.moveTo(x, y); pen = true; } else pen = false;
+      }
+      g.stroke(); g.setLineDash([]);
+      const [x, y, z] = project(iss.lon, iss.lat, globe.rot, tilt, R, cx, cy);
+      if (z > 0) {
+        g.globalAlpha = 1; g.fillStyle = '#ffd23f'; g.fillRect(x - 7, y - 1.5, 14, 3); g.fillRect(x - 2, y - 4, 4, 8);
+        g.font = '600 18px Rajdhani, sans-serif'; g.fillText('ISS', x + 9, y + 5);
+      }
+    }
+    g.globalAlpha = 1;
+  }
+  function drawRadar() {
+    const c = $('globe'), g = c.getContext('2d'), W = c.width, cx = W / 2, cy = W / 2, R = W * 0.44;
+    const acc = getComputedStyle(document.body).getPropertyValue('--accent').trim() || '#3fd8ff';
+    const s = globe.sky || {}, KM = 150, k = R / KM, cosl = Math.cos(globe.lat * Math.PI / 180);
+    const xy = (la, lo) => [cx + (lo - globe.lon) * 111.32 * cosl * k, cy - (la - globe.lat) * 110.57 * k];
+    g.clearRect(0, 0, W, W);
+    g.save(); g.beginPath(); g.arc(cx, cy, R, 0, 7); g.clip();
+    g.fillStyle = 'rgba(0,30,40,.35)'; g.fillRect(0, 0, W, W);
+    for (const r of (s.rain || [])) {                                     // rain / cloud cells
+      const [x, y] = xy(r.lat, r.lon);
+      if (r.mm > 0) { g.globalAlpha = Math.min(.75, .25 + r.mm / 4); g.fillStyle = '#3d7bff'; g.beginPath(); g.arc(x, y, 26, 0, 7); g.fill(); }
+      else if (r.cloud > 75) { g.globalAlpha = .08; g.fillStyle = '#ffffff'; g.beginPath(); g.arc(x, y, 26, 0, 7); g.fill(); }
+    }
+    g.globalAlpha = .35; g.strokeStyle = acc; g.lineWidth = 1;               // range rings + cross
+    for (const km of [50, 100, 150]) { g.beginPath(); g.arc(cx, cy, km * k, 0, 7); g.stroke();
+      g.fillStyle = acc; g.font = '14px Share Tech Mono, monospace'; g.fillText(km + 'km', cx + km * k * .71 + 3, cy - km * k * .71); }
+    g.beginPath(); g.moveTo(cx - R, cy); g.lineTo(cx + R, cy); g.moveTo(cx, cy - R); g.lineTo(cx, cy + R); g.stroke();
+    const a = (Date.now() / 2500) % 1 * Math.PI * 2;                          // sweep
+    const sw = g.createRadialGradient(cx, cy, 0, cx, cy, R); sw.addColorStop(0, acc + '55'); sw.addColorStop(1, acc + '00');
+    g.globalAlpha = .9; g.fillStyle = sw; g.beginPath(); g.moveTo(cx, cy); g.arc(cx, cy, R, a - 0.5, a); g.closePath(); g.fill();
+    for (const f of (s.flights || [])) {                                   // aircraft
+      const [x, y] = xy(f.lat, f.lon); const h = f.hdg * Math.PI / 180;
+      g.save(); g.translate(x, y); g.rotate(h); g.globalAlpha = 1; g.fillStyle = '#ffffff';
+      g.beginPath(); g.moveTo(0, -8); g.lineTo(5, 6); g.lineTo(0, 3); g.lineTo(-5, 6); g.closePath(); g.fill(); g.restore();
+      g.globalAlpha = .9; g.fillStyle = acc; g.font = '13px Share Tech Mono, monospace';
+      g.fillText(`${f.cs || '?'} ${Math.round(f.alt_ft / 100)}`, x + 8, y - 6);
+    }
+    const iss = s.iss; if (iss) { const [x, y] = xy(iss.lat, iss.lon);
+      if (Math.hypot(x - cx, y - cy) < R) { g.fillStyle = '#ffd23f'; g.fillRect(x - 7, y - 1.5, 14, 3); g.fillText('ISS', x + 9, y); } }
+    g.restore();
+    g.globalAlpha = .8; g.strokeStyle = acc; g.lineWidth = 2; g.beginPath(); g.arc(cx, cy, R, 0, 7); g.stroke();
+    g.globalAlpha = 1; g.fillStyle = '#fff'; g.beginPath(); g.arc(cx, cy, 4, 0, 7); g.fill();
+    g.fillStyle = acc; g.font = '600 18px Rajdhani, sans-serif';
+    g.fillText(`${(s.flights || []).length} AIRCRAFT`, 8, W - 10);
+    const np = (s.passes || [])[0];
+    if (np) { const t = new Date(np.start); g.textAlign = 'right';
+      g.fillText('ISS ' + t.toLocaleString([], {weekday: 'short', hour: '2-digit', minute: '2-digit'}), W - 8, W - 10); g.textAlign = 'left'; }
+  }
+  function loadLand() {
+    if (!window.topojson) return;
+    fetch('https://cdn.jsdelivr.net/npm/world-atlas@2.0.2/land-110m.json').then(r => r.json())
+      .then(t => { globe.land = topojson.feature(t, t.objects.land); }).catch(() => {});
+  }
+  function project(lon, lat, rot, tilt, R, cx, cy) {
+    const l = (lon + rot) * Math.PI / 180, p = lat * Math.PI / 180, t = tilt * Math.PI / 180;
+    const x = Math.cos(p) * Math.sin(l), y0 = Math.sin(p), z0 = Math.cos(p) * Math.cos(l);
+    const y = y0 * Math.cos(t) - z0 * Math.sin(t), z = y0 * Math.sin(t) + z0 * Math.cos(t);
+    return [cx + R * x, cy - R * y, z];
+  }
+  function drawGlobe() {
+    if (globe.mode === 'radar') { drawRadar(); requestAnimationFrame(drawGlobe); return; }
+    const c = $('globe'), g = c.getContext('2d'), W = c.width, cx = W / 2, cy = W / 2, R = W * 0.42;
+    const acc = getComputedStyle(document.body).getPropertyValue('--accent').trim() || '#3fd8ff';
+    const tilt = -globe.lat * 0.6;
+    g.clearRect(0, 0, W, W);
+    const grd = g.createRadialGradient(cx, cy, R * 0.2, cx, cy, R * 1.15);
+    grd.addColorStop(0, 'rgba(0,0,0,0)'); grd.addColorStop(0.85, acc + '22'); grd.addColorStop(1, 'rgba(0,0,0,0)');
+    g.fillStyle = grd; g.beginPath(); g.arc(cx, cy, R * 1.15, 0, Math.PI * 2); g.fill();
+    g.strokeStyle = acc; g.globalAlpha = 0.6; g.lineWidth = 1.5;
+    g.beginPath(); g.arc(cx, cy, R, 0, Math.PI * 2); g.stroke();
+    const line = (pts) => {           // draw only the front-facing part of a path
+      g.beginPath(); let pen = false;
+      for (const [lo, la] of pts) {
+        const [x, y, z] = project(lo, la, globe.rot, tilt, R, cx, cy);
+        if (z > 0) { pen ? g.lineTo(x, y) : g.moveTo(x, y); pen = true; } else pen = false;
+      }
+      g.stroke();
+    };
+    g.globalAlpha = 0.18; g.lineWidth = 1;
+    for (let la = -60; la <= 60; la += 30) line(Array.from({length: 73}, (_, i) => [i * 5 - 180, la]));
+    for (let lo = -180; lo < 180; lo += 30) line(Array.from({length: 37}, (_, i) => [lo, i * 5 - 90]));
+    if (globe.land) {
+      g.globalAlpha = 0.85; g.lineWidth = 1.2;
+      for (const f of globe.land.features) {
+        const polys = f.geometry.type === 'Polygon' ? [f.geometry.coordinates] : f.geometry.coordinates;
+        for (const poly of polys) for (const ring of poly) line(ring);
+      }
+    } else {                            // offline: dotted sphere
+      g.globalAlpha = 0.5; g.fillStyle = acc;
+      for (let la = -80; la <= 80; la += 10) for (let lo = -180; lo < 180; lo += 10) {
+        const [x, y, z] = project(lo, la, globe.rot, tilt, R, cx, cy);
+        if (z > 0) { g.fillRect(x, y, 1.6, 1.6); }
+      }
+    }
+    drawSkyGlobal(g, tilt, R, cx, cy, acc);
+    const [mx, my, mz] = project(globe.lon, globe.lat, globe.rot, tilt, R, cx, cy);
+    if (mz > 0) {
+      const pulse = (Date.now() % 1600) / 1600;
+      g.globalAlpha = 1 - pulse; g.strokeStyle = acc; g.lineWidth = 2;
+      g.beginPath(); g.arc(mx, my, 4 + pulse * 18, 0, Math.PI * 2); g.stroke();
+      g.globalAlpha = 1; g.fillStyle = '#fff'; g.beginPath(); g.arc(mx, my, 4, 0, Math.PI * 2); g.fill();
+      if (globe.place) { g.font = '600 22px Rajdhani, sans-serif'; g.fillStyle = acc;
+        g.fillText(globe.place.toUpperCase(), mx + 12, my - 10); }
+    }
+    g.globalAlpha = 1;
+    // rotate slowly, easing back so the user's city faces forward every so often
+    const target = -globe.lon, t = Date.now() / 1000;
+    globe.rot = target + Math.sin(t / 14) * 70;
+    requestAnimationFrame(drawGlobe);
+  }
+  (function initGlobe() {
+    const s = document.createElement('script');
+    s.src = 'https://cdn.jsdelivr.net/npm/topojson-client@3.1.0/dist/topojson-client.min.js';
+    s.onload = loadLand; document.head.appendChild(s);
+    drawGlobe();
+  })();
+
+  function api() { return window.pywebview && window.pywebview.api; }
+  function send(e) {
+    e.preventDefault(); const v = $('cmd').value.trim(); if (!v || !api()) return;
+    api().send(v); $('cmd').value = '';
+  }
+  function reply(yes) { if (api()) api().answer(yes); hud.askDone(); }
+  async function toggleMic() {
+    if (!api()) return; const on = await api().toggle_mic();
+    const b = $('micbtn'); b.textContent = on ? 'Mic on' : 'Mic muted'; b.classList.toggle('off', !on);
+  }
+  document.addEventListener('keydown', e => {
+    if ($('ask').classList.contains('on')) { if (e.key === 'Enter') reply(true); if (e.key === 'Escape') reply(false); }
+  });
+</script>
+<script>
+  let pwrTimer = null;
+  function powerOff() {                 // two clicks: first arms it, second shuts down (no accidental quits)
+    const b = document.getElementById('pwrbtn');
+    if (!b.classList.contains('armed')) {
+      b.classList.add('armed'); b.textContent = 'Click again to confirm';
+      pwrTimer = setTimeout(() => { b.classList.remove('armed'); b.innerHTML = '&#x23FB; Shut down'; }, 3500);
+      return;
+    }
+    clearTimeout(pwrTimer);
+    b.textContent = 'Shutting down…'; b.disabled = true;
+    if (window.pywebview && pywebview.api && pywebview.api.shutdown) pywebview.api.shutdown();
+  }
+</script>
+<style> #pwrbtn.armed { background: rgba(255,93,93,.35); color: #fff; } </style>
+</body>
+</html>

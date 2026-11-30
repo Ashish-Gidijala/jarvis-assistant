@@ -1,0 +1,57 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>J.A.R.V.I.S. mini</title>
+<link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@600&display=swap" rel="stylesheet">
+<style>
+  :root { --accent: #3fd8ff; --accent-rgb: 63,216,255; --lvl: 0; }
+  body.friday { --accent: #ffae3b; --accent-rgb: 255,174,59; }
+  html, body { margin: 0; height: 100%; background: transparent; overflow: hidden; user-select: none;
+    font-family: Rajdhani, "Segoe UI", sans-serif; }
+  .wrap { height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; cursor: pointer; }
+  svg { width: 132px; height: 132px; overflow: visible;
+    filter: drop-shadow(0 0 calc(8px + var(--lvl) * 26px) rgba(var(--accent-rgb), calc(.55 + var(--lvl) * .45))); }
+  .ring { transform-origin: 100px 100px; transform-box: view-box; }
+  .r1 { animation: spin 22s linear infinite; } .r2 { animation: spin 11s linear infinite reverse; }
+  .r3 { animation: spin 7s linear infinite; }
+  body.thinking .r1 { animation-duration: 3s; } body.thinking .r2 { animation-duration: 1.6s; } body.thinking .r3 { animation-duration: 1s; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .core { transform-origin: 100px 100px; transform-box: view-box; transform: scale(calc(1 + var(--lvl) * .3)); }
+  body.listening .core { animation: breathe 1.6s ease-in-out infinite; }
+  @keyframes breathe { 50% { transform: scale(1.1); } }
+  .label { margin-top: 2px; font-size: 11px; letter-spacing: .35em; color: var(--accent);
+    text-shadow: 0 0 6px rgba(var(--accent-rgb), .8), 0 0 2px #000; padding-left: .35em; }
+</style>
+</head>
+<body class="idle">
+<div class="wrap" onclick="full()" title="Click to open the dashboard">
+  <svg viewBox="0 0 200 200">
+    <defs><radialGradient id="g" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#fff"/><stop offset="40%" stop-color="var(--accent)" stop-opacity=".95"/>
+      <stop offset="100%" stop-color="var(--accent)" stop-opacity="0"/></radialGradient></defs>
+    <circle cx="100" cy="100" r="96" fill="rgba(3,8,13,.55)"/>
+    <g class="ring r1"><circle cx="100" cy="100" r="88" fill="none" stroke="var(--accent)" stroke-width="3" stroke-dasharray="40 10 6 10" opacity=".9"/></g>
+    <g class="ring r2"><circle cx="100" cy="100" r="72" fill="none" stroke="var(--accent)" stroke-width="7" stroke-dasharray="3 8" opacity=".6"/></g>
+    <g class="ring r3"><circle cx="100" cy="100" r="58" fill="none" stroke="var(--accent)" stroke-width="2" stroke-dasharray="80 30" opacity=".95"/></g>
+    <g class="core"><circle cx="100" cy="100" r="40" fill="url(#g)" opacity=".6"/>
+      <circle cx="100" cy="100" r="26" fill="none" stroke="#fff" stroke-width="2" opacity=".85"/>
+      <circle cx="100" cy="100" r="16" fill="url(#g)"/></g>
+  </svg>
+  <div class="label" id="label">STANDBY</div>
+</div>
+<script>
+  let target = 0, lvl = 0;
+  (function anim() { lvl += (target - lvl) * 0.35; target *= 0.86;
+    document.documentElement.style.setProperty('--lvl', lvl.toFixed(3)); requestAnimationFrame(anim); })();
+  const LABELS = {idle: 'STANDBY', listening: 'LISTENING', thinking: 'THINKING', speaking: 'SPEAKING'};
+  window.hud = {
+    state(s) { document.body.className = s + (document.body.classList.contains('friday') ? ' friday' : '');
+      document.getElementById('label').textContent = LABELS[s] || s; },
+    level(x) { target = Math.max(target, x); },
+    persona(n) { document.body.classList.toggle('friday', n === 'friday'); },
+  };
+  function full() { if (window.pywebview && window.pywebview.api) window.pywebview.api.show_full(); }
+</script>
+</body>
+</html>

@@ -1,0 +1,21 @@
+# secrets
+.env
+credentials.json
+*token*.json
+
+# personal data, logs, browser profile
+data/
+*.log
+IMPROVEMENTS_TODO.md
+
+# large local models (see models/README.md)
+models/*
+!models/README.md
+
+# python
+.venv/
+venv/
+__pycache__/
+*.pyc
+skills/custom/*
+!skills/custom/__init__.py
