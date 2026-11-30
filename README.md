@@ -83,7 +83,7 @@ Iron Man glass dashboard (pywebview) · arc-reactor mini HUD · transparent clic
 > Windows 10/11, Python 3.11+, an NVIDIA GPU is recommended for Whisper (it also runs on CPU).
 
 ```powershell
-git clone https://github.com/YOUR-USERNAME/jarvis-assistant.git
+git clone https://github.com/Ashish-Gidijala/jarvis-assistant.git
 cd jarvis-assistant
 python -m venv .venv
 .venv\Scripts\activate
