@@ -78,26 +78,48 @@ Background tasks · missions · long-term goals agent with an approval queue · 
 Iron Man glass dashboard (pywebview) · arc-reactor mini HUD · transparent click-through overlay (WebView2 + DWM) · three.js hologram and 3D knowledge graph · system diagnostics window · tray icon
 </details>
 
-## Quick start
+## Quick start (no coding needed)
 
-> Windows 10/11, Python 3.11+, an NVIDIA GPU is recommended for Whisper (it also runs on CPU).
+> Windows 10/11 · about 5 GB of free disk space · a microphone. An NVIDIA GPU makes speech recognition faster, but it isn't required.
+
+1. **Download** — click the green **Code** button above → **Download ZIP**, then right-click the ZIP → **Extract All**.
+   (Put the folder somewhere permanent, like `Documents`.)
+2. **Set up** — open the folder and double-click **`Setup JARVIS.bat`**.
+   If Windows shows "Windows protected your PC", click **More info → Run anyway**.
+   Setup installs Python if you don't have it, installs everything else, and then asks you a few questions:
+   - your name and how JARVIS should address you (sir, ma'am, boss…)
+   - three **free** API keys — it opens each sign-up page for you and checks every key works:
+     [Groq](https://console.groq.com/keys) · [Google AI Studio](https://aistudio.google.com/apikey) · [Tavily](https://app.tavily.com/home)
+   - then it downloads the voice and vision models (~440 MB) and puts a **J.A.R.V.I.S.** shortcut on your Desktop.
+3. **Run** — double-click the shortcut and say ***"Jarvis"***, or press **Ctrl + Alt + J** and talk.
+
+The first setup takes 10–20 minutes (about 3 GB of downloads). Run `Setup JARVIS.bat` again any time to change your name or keys, or to repair a broken install.
+
+**Optional extras**
+- **Gmail + Calendar** — follow [`SETUP_GOOGLE.md`](SETUP_GOOGLE.md), then run `Connect Google.bat`.
+- **Offline brain** — install [Ollama](https://ollama.com) and run `ollama pull llama3.2:3b`.
+- **Start with Windows** — run `Enable autostart.bat` (`Disable autostart.bat` undoes it).
+
+**Something not working?** Check `data\jarvis.log`, run `Setup JARVIS.bat` again, or [open an issue](https://github.com/Ashish-Gidijala/jarvis-assistant/issues).
+
+<details><summary><b>Manual install (for developers)</b></summary>
 
 ```powershell
 git clone https://github.com/Ashish-Gidijala/jarvis-assistant.git
 cd jarvis-assistant
-python -m venv .venv
-.venv\Scripts\activate
+py -3.11 -m venv .venv
+.venv\Scriptsctivate
 pip install -r requirements.txt
+pip install -r requirements-gpu.txt   # only with an NVIDIA GPU
 playwright install chromium
-copy .env.example .env      # then paste your free API keys
+python setup_wizard.py                # name, keys, model downloads, shortcut
+python main.py
 ```
 
-1. **Keys.** Get free keys from [Groq](https://console.groq.com), [Google AI Studio](https://aistudio.google.com/apikey) and [Tavily](https://tavily.com), and put them in `.env`.
-2. **Models.** Download the local model files listed in [`models/README.md`](models/README.md).
-3. **Run.** Start it with `python main.py` or `Start JARVIS.bat`, then say *"Jarvis"*.
-4. **Optional.** Set up Gmail and Calendar with [`SETUP_GOOGLE.md`](SETUP_GOOGLE.md), and add Ollama with `ollama pull llama3.2:3b` for an offline brain.
+Your settings live in `.env` (written by the wizard). Everything else (personas, quiet hours, which actions need confirmation) is in [`config.py`](config.py). Model files are listed in [`models/README.md`](models/README.md).
+</details>
 
-Personal settings (name, city, personas, quiet hours, confirmation rules) are in [`config.py`](config.py).
+> **Note:** the career tools (job finder, salary/tax calculator) are tuned for job hunting in India.
 
 ## Project layout
 

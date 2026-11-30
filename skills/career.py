@@ -265,7 +265,7 @@ def tailor_resume(job_url: str | None = None, job_text: str | None = None):
                "'## Gaps & missing keywords' (be specific; don't invent experience), '## Rewritten bullet points' "
                "(5-8 improved bullets using only facts from the resume, reworded with the job's language and "
                "quantified where the resume supports it), '## Tailored summary' (3 lines), '## Cover letter' "
-               "(under 250 words, specific, no clichés, signed Ashish).\n\n"
+               "(under 250 words, specific, no clichés, signed " + config.USER_NAME + ").\n\n"
                f"RESUME ({name}):\n{resume[:12000]}\n\nJOB POSTING:\n{job_text[:12000]}")
     company = re.search(r"(?i)\bat\s+([A-Z][\w&.\- ]{1,30})", job_text[:600])
     CAREER_DIR.mkdir(parents=True, exist_ok=True)

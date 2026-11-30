@@ -1,6 +1,6 @@
 # Local models
 
-These files are too large for git. Download each one into this `models/` folder with the exact filename shown.
+`Setup JARVIS.bat` downloads all of these for you. To do it by hand, put each file in this `models/` folder with the exact filename shown.
 
 | File | Used for | Get it from |
 |---|---|---|

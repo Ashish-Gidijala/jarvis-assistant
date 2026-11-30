@@ -74,7 +74,7 @@ def _react(answer: str, next_q: str | None) -> str:
     from core.brain import quick_llm
     ask = f" Then ask exactly: \"{next_q}\"" if next_q else ""
     try:
-        line = quick_llm(f"You are JARVIS doing an end-of-day check-in with Mr. {config.USER_NAME}. He just said: "
+        line = quick_llm(f"You are JARVIS doing an end-of-day check-in with {config.USER_TITLE}. He just said: "
                          f"\"{answer}\". Reply with ONE short, warm, natural sentence reacting to it (no advice "
                          f"unless it's obvious, no questions of your own, call him sir at most once).{ask} "
                          "Output only the words to speak.")

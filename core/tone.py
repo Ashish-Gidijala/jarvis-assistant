@@ -104,7 +104,7 @@ def analyse(audio: np.ndarray, text: str) -> str | None:
 
 def hint_for_prompt() -> str:
     if _last["label"] and time.time() - _last["t"] < 30:
-        return (f"\n(Voice tone hint: Mr. Ashish {_last['label']}. Adapt quietly: if tense/rushed be extra brief and "
+        return (f"\n(Voice tone hint: {config.USER_TITLE} {_last['label']}. Adapt quietly: if tense/rushed be extra brief and "
                 "calm; if tired be gentle and concise; if upbeat you can be a little more playful. Never mention "
                 "that you analysed his voice unless asked.)")
     return ""

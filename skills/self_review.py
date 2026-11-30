@@ -41,7 +41,7 @@ CONVERSATIONS:
 {convos}
 
 LOGGED PROBLEMS:
-{issues}"""
+{issues}""".replace("Mr. Ashish", config.USER_TITLE)
 
 
 def _load() -> dict:

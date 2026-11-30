@@ -68,7 +68,7 @@ def set_voice_option(persona: str, option: int | None = None, speed: float | Non
 # ---------------------------------------------------------------- personality
 def personality_for(persona: str) -> str:
     p = _state().get("personality", {}).get(persona)
-    return f"\nPersonality adjustment requested by Mr. Ashish (follow it, while staying helpful): {p}\n" if p else ""
+    return f"\nPersonality adjustment requested by {config.USER_TITLE} (follow it, while staying helpful): {p}\n" if p else ""
 
 
 @tool("set_personality",

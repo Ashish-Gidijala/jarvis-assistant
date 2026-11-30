@@ -37,7 +37,7 @@ def facts_for_prompt() -> str:
     facts = _load()[-PROMPT_LIMIT:]
     if not facts:
         return ""
-    return ("\nThings you remember about Mr. Ashish (use naturally when relevant; don't recite them):\n"
+    return ("\nThings you remember about " + config.USER_TITLE + " (use naturally when relevant; don't recite them):\n"
             + "\n".join(f"- {f['fact']}" for f in facts))
 
 

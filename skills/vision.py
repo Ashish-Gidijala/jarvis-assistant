@@ -125,7 +125,7 @@ def look_at_screen(question: str):
 @tool("register_face",
       "Learn a person's face so they can be recognised later (for greetings and guard mode). "
       "The person should look at the camera for about 3 seconds.",
-      {"name": {"type": "string", "description": "Person's name, e.g. 'Ashish'"}}, ["name"],
+      {"name": {"type": "string", "description": "Person's name, e.g. 'Pepper'"}}, ["name"],
       confirm=lambda name: f"I'll use the camera for about three seconds to learn {name}'s face. Please look at the screen.")
 def register_face(name: str):
     samples = []

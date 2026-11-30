@@ -43,13 +43,12 @@ reading/searching, job and calendar tools, documents...). Rules:
 - At the end ALWAYS call update_goal with: progress_percent, milestone statuses, and notes for tomorrow (what you did,
   what you found with specifics/links, what's next).
 - Finish with a 2-3 sentence spoken update for him.
-"""
+""".replace("Mr. Ashish", config.USER_TITLE)
 
-PLAN_PROMPT = """Make a concrete plan for this long-term goal of Mr. Ashish (a student/early-career AI engineer in
-Bengaluru, India). Goal: "{goal}". Deadline: {deadline}. Today: {today}.
+PLAN_PROMPT = """Make a concrete plan for this long-term goal of Mr. Ashish (location: {location}). Goal: "{goal}". Deadline: {deadline}. Today: {today}.
 What JARVIS knows about him: {facts}
 Return JSON: {{"title": "short name", "milestones": [{{"name": "...", "how": "what JARVIS will do daily to advance it"}}],
-"daily_focus": "one line", "success_looks_like": "one line"}}. 4-7 milestones, ordered."""
+"daily_focus": "one line", "success_looks_like": "one line"}}. 4-7 milestones, ordered.""".replace("Mr. Ashish", config.USER_TITLE)
 
 
 def _load() -> dict:
@@ -158,6 +157,7 @@ def run_goal(gid: str, announce: bool = True) -> str:
         notes = "\n".join(f"{x['date']}: {x['notes']}" for x in g["log"][-5:]) or "(first session)"
         day = (dt.date.today() - dt.date.fromisoformat(g["created"][:10])).days + 1
         brief = AGENT_BRIEF.format(goal=g["goal"], deadline=g.get("deadline") or "none", today=dt.date.today(),
+                                        location=config.HOME_LOCATION or "not set",
                                    day=day, plan=plan, notes=notes, pending=", ".join(pending) or "none",
                                    decisions="; ".join(decided) or "none")
         ui.tool("goal agent", f"working on: {g['title']}")
@@ -243,6 +243,7 @@ def set_long_term_goal(goal: str, deadline: str | None = None):
         except Exception:
             pass
     plan = _llm_json(PLAN_PROMPT.format(goal=goal, deadline=deadline or "none", today=dt.date.today(),
+                                        location=config.HOME_LOCATION or "not set",
                                         facts=facts_for_prompt()[:1500]))
     with _lock:
         d = _load()

@@ -31,7 +31,7 @@ SUMMARY: <2-4 spoken sentences with the key result/recommendation>
 DETAILS:
 <full findings: specifics, numbers, names, links, comparisons - as long as useful>
 
-THE TASK: """
+THE TASK: """.replace("Mr. Ashish", config.USER_TITLE)
 
 
 class Cancelled(Exception):

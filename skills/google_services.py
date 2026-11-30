@@ -14,7 +14,7 @@ SCOPES = ["https://www.googleapis.com/auth/gmail.modify",
           "https://www.googleapis.com/auth/calendar.readonly"]
 CREDS_FILE = config.ROOT / "credentials.json"
 TOKEN_FILE = config.ROOT / "data" / "google_token.json"
-NOT_SET_UP = ("Google isn't connected yet. Mr. Ashish needs to finish the one-time Google setup "
+NOT_SET_UP = ("Google isn't connected yet. " + config.USER_TITLE + " needs to finish the one-time Google setup "
               "(SETUP_GOOGLE.md in the jarvis folder).")
 
 _services: dict = {}
@@ -192,7 +192,7 @@ def _send(to: str, subject: str, body: str, thread_id: str | None = None, in_rep
 
 
 @tool("send_email", "Send a new email (or save it as a draft). Write the full body yourself in the user's voice; "
-                    "sign off as Ashish.",
+                    "sign off as " + config.USER_NAME + ".",
       {"to": {"type": "string", "description": "Email address"}, "subject": {"type": "string"},
        "body": {"type": "string"}, "draft_only": {"type": "boolean", "description": "true = save as draft, don't send"}},
       ["to", "subject", "body"],

@@ -74,7 +74,7 @@ def finish_dictation():
         return "Dictation ended - nothing was recorded."
     clean = _gem(f"Clean up this dictated text ({s['mode']}): fix punctuation, capitalisation and paragraphing, remove "
                  "filler words (um, uh, like) and false starts, and fix obvious speech-recognition mistakes. Keep the "
-                 "speaker's words and meaning - don't add content." + (" Format it as an email body signed Ashish."
+                 "speaker's words and meaning - don't add content." + (" Format it as an email body signed " + config.USER_NAME + "."
                                                                        if s["mode"] == "email" else "")
                  + f"\n\nDICTATED TEXT:\n{raw}")
     title = s["title"]
@@ -197,7 +197,7 @@ def weekly_report():
         "mood_and_energy_this_week": journal.mood_summary(7) or "no check-ins",
         "mood_patterns_30_days": safe(journal.mood_patterns, 30) if len(journal.entries(30)) >= 5 else "not enough data",
     }
-    report = _gem("Write Mr. Ashish's weekly review in Markdown, like a sharp personal chief of staff. Start with "
+    report = _gem("Write " + config.USER_TITLE + "'s weekly review in Markdown, like a sharp personal chief of staff. Start with "
                   "'## Summary' (3 spoken sentences: the headline wins and the one thing to improve), then sections for "
                   "each area that has data, with specific numbers, then '## Focus for next week' (3 bullets). Skip "
                   f"empty areas. Week ending {dt.date.today():%d %B %Y}.\nDATA:\n{json.dumps(data, ensure_ascii=False)}")
