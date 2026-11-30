@@ -6,7 +6,7 @@ echo.
 echo   J.A.R.V.I.S. one-click setup
 echo   ----------------------------
 echo   This installs everything JARVIS needs into this folder. It takes 10-20 minutes the first
-echo   time (about 3 GB of downloads). You can run it again at any time to repair or update.
+echo   time, depending on your internet (2-4 GB of downloads). You can run it again at any time to repair or update.
 echo.
 
 rem ---- 1. Find Python 3.11 (the version JARVIS is tested on), install it if missing ----------

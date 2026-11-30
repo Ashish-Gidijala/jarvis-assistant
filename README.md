@@ -93,7 +93,7 @@ Iron Man glass dashboard (pywebview) · arc-reactor mini HUD · transparent clic
    - then it downloads the voice and vision models (~440 MB) and puts a **J.A.R.V.I.S.** shortcut on your Desktop.
 3. **Run** — double-click the shortcut and say ***"Jarvis"***, or press **Ctrl + Alt + J** and talk.
 
-The first setup takes 10–20 minutes (about 3 GB of downloads). Run `Setup JARVIS.bat` again any time to change your name or keys, or to repair a broken install.
+The first setup takes **15–45 minutes depending on your internet speed** (about 2 GB of downloads, or 3–4 GB with an NVIDIA GPU), plus a few minutes to get the free API keys. Run `Setup JARVIS.bat` again any time to change your name or keys, or to repair a broken install.
 
 **Optional extras**
 - **Gmail + Calendar** — follow [`SETUP_GOOGLE.md`](SETUP_GOOGLE.md), then run `Connect Google.bat`.
