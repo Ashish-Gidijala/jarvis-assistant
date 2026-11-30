@@ -131,4 +131,4 @@ All personal data (memory, voiceprint, job tracker, logs, browser profile) stays
 
 MIT. See [LICENSE](LICENSE).
 
-<div align="center"><sub>Built by <a href="https://linkedin.com/in/ashishgidijala">Ashish Gidijala</a></sub></div>
+<div align="center"><sub>Built by <a href="https://www.linkedin.com/in/ashish-gidijala/">Ashish Gidijala</a></sub></div>
